@@ -16,7 +16,7 @@ Based on [Requirements.md](Requirements.md) v1.5 and the owner's answers of 2026
 
 | Rule | Decision |
 |---|---|
-| Tenant isolation | Every user-data table has a `UserId` column (FK to `AspNetUsers.Id`). EF Core global query filters add `WHERE UserId = @currentUser` to every query (AUTH-05). In the MVP one user = one business profile, so `UserId` is the tenant key. |
+| Tenant isolation | Every user-data table has a `UserId` column (FK to `AspNetUsers.Id`). EF Core global query filters add `WHERE UserId = @currentUser` to every query (AUTH-05). `UserId` is also a concurrency token, so every UPDATE and DELETE checks it, and foreign keys between invoices, clients, line items, AI sessions and AI messages include it where listed below. In the MVP one user = one business profile, so `UserId` is the tenant key. |
 | Timestamps | Moments in time (`CreatedAt`, `SentAt`, `PaidAt` …) are stored in **UTC** as `datetime2(0)` and shown in the user's timezone. Changing the timezone therefore never corrupts older records. |
 | Calendar dates | Issue date, due date and the AI-usage day are `date` values in the **user's timezone** (the day the user sees). |
 | Timezone | The profile stores an IANA timezone id (e.g. `Europe/Berlin`). |
@@ -106,7 +106,7 @@ Delete rule: FK from `Invoices.ClientId` is `ON DELETE NO ACTION`, and the app b
 |---|---|---|---|
 | Id | int identity | no | PK |
 | UserId | nvarchar(450) | no | FK → AspNetUsers |
-| ClientId | int | no | FK → Clients |
+| ClientId | int | no | FK `(UserId, ClientId)` → Clients `(UserId, Id)`: only the same user's client |
 | Status | tinyint | no | 1 Draft, 2 Sent, 3 Paid, 4 Overdue, 5 Cancelled |
 | Source | tinyint | no | 1 AI, 2 Manual (INV-12) |
 | AiSessionId | int | yes | FK → AiSessions, when created by AI |
@@ -148,7 +148,8 @@ Indexes:
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | Id | int identity | no | PK |
-| InvoiceId | int | no | FK → Invoices, `ON DELETE CASCADE` |
+| UserId | nvarchar(450) | no | FK → AspNetUsers. Same as the parent row's (owner decision 2026-12-15) |
+| InvoiceId | int | no | FK `(UserId, InvoiceId)` → Invoices `(UserId, Id)`, `ON DELETE CASCADE` |
 | SortOrder | int | no | Display order |
 | Description | nvarchar(500) | no | |
 | Quantity | decimal(18,4) | no | |
@@ -184,7 +185,8 @@ The next number is taken inside the same transaction that marks the invoice Sent
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | Id | bigint identity | no | PK |
-| AiSessionId | int | no | FK → AiSessions, `ON DELETE CASCADE` |
+| UserId | nvarchar(450) | no | FK → AspNetUsers. Same as the parent row's (owner decision 2026-12-15) |
+| AiSessionId | int | no | FK `(UserId, AiSessionId)` → AiSessions `(UserId, Id)`, `ON DELETE CASCADE` |
 | Role | tinyint | no | 1 User, 2 Assistant |
 | Content | nvarchar(max) | no | Prompt, follow-up question, answer, or extracted JSON |
 | InputTokens | int | yes | From the API response, for cost tracking |
@@ -218,9 +220,9 @@ Seeded by an EF migration with the ISO 4217 list. Amounts are printed with the c
 |---|---|---|
 | `usp_Dashboard_GetSummary @UserId, @Today` | DASH-01 | Billed, paid, unpaid and overdue totals — **one row per currency** |
 | `usp_Dashboard_GetMonthly @UserId, @Currency, @FromMonth, @ToMonth` | DASH-02 | Billed and paid totals per month for one currency (the chart has a currency selector) |
-| `usp_Invoice_Search @UserId, @ClientId, @Status, @FromDate, @ToDate, @InvoiceNumber, @Page, @PageSize` | INV-11 | Filtered, paged invoice list with total row count |
+| `usp_Invoice_Search @UserId, @ClientId, @Status, @FromDate, @ToDate, @InvoiceNumber, @Page, @PageSize` | INV-11 | Filtered, paged invoice list with total row count. Joins only the same user's clients (v2) |
 | `usp_Invoice_MarkOverdue @TimeZoneId, @LocalToday` | INV-09 | Sets Sent invoices with `DueDate < @LocalToday` to Overdue for users in that timezone. The background job calls it once per timezone in use, with that timezone's local date. |
-| `usp_InvoiceNumber_Next @UserId, @Year` | INV-02/03 | Returns the next number under `UPDLOCK, HOLDLOCK`, creating the year row if needed |
+| `usp_InvoiceNumber_Next @UserId, @Year` | INV-02/03 | Returns the next number under `UPDLOCK, HOLDLOCK`, creating the year row if needed. Refuses to run outside a transaction (v2) |
 
 All other reads and writes (profile, clients, invoice editing, AI history) go through EF Core.
 

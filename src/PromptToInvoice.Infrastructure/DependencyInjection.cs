@@ -25,6 +25,8 @@ public static class DependencyInjection
             .AddIdentity<IdentityUser, IdentityRole>(options =>
             {
                 options.User.RequireUniqueEmail = true;
+                // The user name is the email, so allow every character an email can have (e.g. o'brien@...).
+                options.User.AllowedUserNameCharacters += "!#$%&'*/=?^`{|}~";
                 options.SignIn.RequireConfirmedEmail = true; // AUTH-02
             })
             .AddEntityFrameworkStores<AppDbContext>()
@@ -32,6 +34,9 @@ public static class DependencyInjection
 
         services.Configure<SmtpOptions>(configuration.GetSection(SmtpOptions.SectionName));
         services.AddTransient<IEmailSender, SmtpEmailSender>();
+        services.AddSingleton<EmailQueue>();
+        services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
+        services.AddHostedService(sp => sp.GetRequiredService<EmailQueue>());
 
         return services;
     }

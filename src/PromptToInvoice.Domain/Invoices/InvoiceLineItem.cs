@@ -3,9 +3,12 @@ using PromptToInvoice.Domain.Shared;
 namespace PromptToInvoice.Domain.Invoices;
 
 /// <summary>One line of an invoice. Amount is stored unrounded (TAX-04).</summary>
-public class InvoiceLineItem
+public class InvoiceLineItem : IUserOwned
 {
     public int Id { get; set; }
+
+    /// <summary>Same as the invoice's.</summary>
+    public string UserId { get; set; } = string.Empty;
 
     public int InvoiceId { get; set; }
 

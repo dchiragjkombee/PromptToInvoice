@@ -15,6 +15,23 @@ public sealed class RegisterViewModel
     public string ConfirmPassword { get; set; } = string.Empty;
 }
 
+/// <summary>The password is chosen after opening the verification link, by the owner of the email.</summary>
+public sealed class ConfirmEmailViewModel
+{
+    [Required]
+    public string UserId { get; set; } = string.Empty;
+
+    [Required]
+    public string Code { get; set; } = string.Empty;
+
+    [Required, DataType(DataType.Password), StringLength(100, MinimumLength = 6)]
+    public string Password { get; set; } = string.Empty;
+
+    [Required, DataType(DataType.Password), Display(Name = "Confirm password")]
+    [Compare(nameof(Password), ErrorMessage = "The passwords do not match.")]
+    public string ConfirmPassword { get; set; } = string.Empty;
+}
+
 public sealed class LoginViewModel
 {
     [Required, EmailAddress]

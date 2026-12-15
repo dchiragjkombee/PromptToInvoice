@@ -38,9 +38,12 @@ public class AiSession : IUserOwned
 }
 
 /// <summary>A prompt, follow-up question, answer or extracted JSON (AI-12).</summary>
-public class AiMessage
+public class AiMessage : IUserOwned
 {
     public long Id { get; set; }
+
+    /// <summary>Same as the session's.</summary>
+    public string UserId { get; set; } = string.Empty;
 
     public int AiSessionId { get; set; }
 

@@ -16,7 +16,7 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<SmtpE
         if (string.IsNullOrWhiteSpace(smtp.Host) || string.IsNullOrWhiteSpace(smtp.FromAddress))
         {
             throw new InvalidOperationException(
-                "SMTP is not configured. Set Smtp:Host, Smtp:Port, Smtp:FromAddress, Smtp:Username and Smtp:Password (see README).");
+                "SMTP is not configured. Set Smtp:Host, Smtp:Port, Smtp:FromAddress, Smtp:Username and Smtp:Password with dotnet user-secrets.");
         }
 
         var mime = new MimeMessage();
@@ -32,8 +32,10 @@ public sealed class SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<SmtpE
         mime.Body = body.ToMessageBody();
 
         using var client = new SmtpClient();
-        // Port 465 uses SSL from the start; other ports upgrade with STARTTLS when the server offers it.
-        var security = smtp.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTlsWhenAvailable;
+        // Port 465 uses SSL from the start; other ports must upgrade with STARTTLS, or connecting fails.
+        var security = smtp.Port == 465 ? SecureSocketOptions.SslOnConnect
+            : smtp.AllowUnencrypted ? SecureSocketOptions.StartTlsWhenAvailable
+            : SecureSocketOptions.StartTls;
         await client.ConnectAsync(smtp.Host, smtp.Port, security, cancellationToken);
         if (!string.IsNullOrEmpty(smtp.Username))
         {

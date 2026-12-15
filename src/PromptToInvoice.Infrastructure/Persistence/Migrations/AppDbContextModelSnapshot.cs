@@ -247,9 +247,15 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
                     b.Property<byte>("Role")
                         .HasColumnType("tinyint");
 
+                    b.Property<string>("UserId")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("AiSessionId");
+                    b.HasIndex("UserId", "AiSessionId");
 
                     b.ToTable("AiMessages", (string)null);
                 });
@@ -276,13 +282,12 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
                         .HasColumnType("tinyint");
 
                     b.Property<string>("UserId")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("UserId");
 
                     b.ToTable("AiSessions", (string)null);
                 });
@@ -290,6 +295,7 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("PromptToInvoice.Domain.Ai.AiUsage", b =>
                 {
                     b.Property<string>("UserId")
+                        .IsConcurrencyToken()
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
@@ -339,6 +345,7 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2(0)");
 
                     b.Property<string>("UserId")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
@@ -498,6 +505,7 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2(0)");
 
                     b.Property<string>("UserId")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
@@ -505,8 +513,6 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AiSessionId");
-
-                    b.HasIndex("ClientId");
 
                     b.HasIndex("Currency");
 
@@ -565,9 +571,15 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
 
+                    b.Property<string>("UserId")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("InvoiceId");
+                    b.HasIndex("UserId", "InvoiceId");
 
                     b.ToTable("InvoiceLineItems", (string)null);
                 });
@@ -575,6 +587,7 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("PromptToInvoice.Domain.Invoices.InvoiceNumberSequence", b =>
                 {
                     b.Property<string>("UserId")
+                        .IsConcurrencyToken()
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
@@ -663,6 +676,7 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2(0)");
 
                     b.Property<string>("UserId")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
@@ -1838,9 +1852,16 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("PromptToInvoice.Domain.Ai.AiMessage", b =>
                 {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("PromptToInvoice.Domain.Ai.AiSession", null)
                         .WithMany("Messages")
-                        .HasForeignKey("AiSessionId")
+                        .HasForeignKey("UserId", "AiSessionId")
+                        .HasPrincipalKey("UserId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1884,12 +1905,6 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
                         .HasForeignKey("AiSessionId")
                         .OnDelete(DeleteBehavior.NoAction);
 
-                    b.HasOne("PromptToInvoice.Domain.Clients.Client", null)
-                        .WithMany()
-                        .HasForeignKey("ClientId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
-
                     b.HasOne("PromptToInvoice.Domain.Shared.Currency", null)
                         .WithMany()
                         .HasForeignKey("Currency")
@@ -1901,13 +1916,27 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("PromptToInvoice.Domain.Clients.Client", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "ClientId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("PromptToInvoice.Domain.Invoices.InvoiceLineItem", b =>
                 {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
                     b.HasOne("PromptToInvoice.Domain.Invoices.Invoice", null)
                         .WithMany("LineItems")
-                        .HasForeignKey("InvoiceId")
+                        .HasForeignKey("UserId", "InvoiceId")
+                        .HasPrincipalKey("UserId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -14,7 +14,11 @@ internal sealed class AiSessionConfiguration : IEntityTypeConfiguration<AiSessio
         b.Property(x => x.UserId).HasMaxLength(450).IsRequired();
         b.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
         b.Property(x => x.Model).HasColumnType("varchar(100)").IsRequired();
-        b.HasMany(x => x.Messages).WithOne().HasForeignKey(x => x.AiSessionId).OnDelete(DeleteBehavior.Cascade);
+        // AUTH-05: a message belongs to the same user as its session.
+        b.HasMany(x => x.Messages).WithOne()
+            .HasForeignKey(x => new { x.UserId, x.AiSessionId })
+            .HasPrincipalKey(x => new { x.UserId, x.Id })
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -24,6 +28,8 @@ internal sealed class AiMessageConfiguration : IEntityTypeConfiguration<AiMessag
     {
         b.ToTable("AiMessages");
         b.HasKey(x => x.Id);
+        b.Property(x => x.UserId).HasMaxLength(450).IsRequired();
+        b.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
         b.Property(x => x.Content).IsRequired(); // nvarchar(max)
     }
 }

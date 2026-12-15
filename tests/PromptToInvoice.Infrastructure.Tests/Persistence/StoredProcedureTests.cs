@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using PromptToInvoice.Domain.Clients;
 using PromptToInvoice.Infrastructure.Persistence;
@@ -31,6 +32,44 @@ public class StoredProcedureTests(DatabaseFixture db)
         var numbers = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => NextAsync(user, 2026)));
 
         Assert.Equal(Enumerable.Range(1, 20), numbers.Order());
+    }
+
+    [Fact]
+    public async Task InvoiceNumber_Next_refuses_to_run_outside_a_transaction()
+    {
+        var user = await db.CreateUserAsync();
+
+        var error = await Assert.ThrowsAsync<SqlException>(() =>
+            db.ExecAsync("dbo.usp_InvoiceNumber_Next", ("@UserId", user), ("@Year", (short)2026)));
+
+        Assert.Contains("transaction", error.Message);
+    }
+
+    [Fact]
+    public async Task Invoice_search_never_shows_another_users_client_name()
+    {
+        var alice = await db.CreateUserAsync();
+        var bob = await db.CreateUserAsync();
+        var aliceClient = await SeedProfileAndClientAsync(alice, "Europe/Berlin");
+        var bobClient = await SeedProfileAndClientAsync(bob, "Europe/Berlin");
+        var day = new DateOnly(2026, 12, 1);
+        var invoiceId = await AddInvoiceAsync(alice, aliceClient, InvoiceStatus.Draft, "EUR", 10m, day, day);
+
+        // The foreign key refuses such a row, so switch it off inside a transaction that is rolled back.
+        await using var connection = new SqlConnection(db.ConnectionString);
+        await connection.OpenAsync();
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync();
+        await using var command = new SqlCommand("""
+            ALTER TABLE dbo.Invoices NOCHECK CONSTRAINT ALL;
+            UPDATE dbo.Invoices SET ClientId = @BobClient WHERE Id = @InvoiceId;
+            EXEC dbo.usp_Invoice_Search @UserId = @Alice;
+            """, connection, transaction);
+        command.Parameters.AddWithValue("@BobClient", bobClient);
+        command.Parameters.AddWithValue("@InvoiceId", invoiceId);
+        command.Parameters.AddWithValue("@Alice", alice);
+        await using var reader = await command.ExecuteReaderAsync();
+
+        Assert.False(await reader.ReadAsync());
     }
 
     [Fact]
@@ -131,10 +170,18 @@ public class StoredProcedureTests(DatabaseFixture db)
         Assert.Empty(await db.ExecAsync("dbo.usp_Invoice_Search", ("@UserId", otherUser)));
     }
 
+    /// <summary>Takes a number the way the app must: inside a transaction.</summary>
     private async Task<int> NextAsync(string userId, short year)
     {
-        var rows = await db.ExecAsync("dbo.usp_InvoiceNumber_Next", ("@UserId", userId), ("@Year", year));
-        return (int)rows.Single()["NextNumber"]!;
+        await using var connection = new SqlConnection(db.ConnectionString);
+        await connection.OpenAsync();
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync();
+        await using var command = new SqlCommand("EXEC dbo.usp_InvoiceNumber_Next @UserId, @Year", connection, transaction);
+        command.Parameters.AddWithValue("@UserId", userId);
+        command.Parameters.AddWithValue("@Year", year);
+        var number = (int)(await command.ExecuteScalarAsync())!;
+        await transaction.CommitAsync();
+        return number;
     }
 
     private async Task<int> SeedProfileAndClientAsync(string userId, string timeZoneId)

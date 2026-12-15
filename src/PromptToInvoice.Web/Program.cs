@@ -26,6 +26,10 @@ try
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
     builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddOptions<AppOptions>()
+        .BindConfiguration(AppOptions.SectionName)
+        .Validate(o => o.IsValid, "App:BaseUrl must be the site's public https address.")
+        .ValidateOnStart();
 
     builder.Services.ConfigureApplicationCookie(options =>
     {
@@ -66,6 +70,7 @@ try
 catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "PromptToInvoice failed to start");
+    Environment.ExitCode = 1; // otherwise the host or CI sees a normal exit
 }
 finally
 {

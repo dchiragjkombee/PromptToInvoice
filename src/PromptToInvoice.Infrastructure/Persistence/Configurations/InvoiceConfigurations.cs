@@ -18,8 +18,11 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         b.Property(x => x.UserId).HasMaxLength(450).IsRequired();
         b.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
 
-        // CLI-05: a client with invoices cannot be deleted.
-        b.HasOne<Client>().WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.NoAction);
+        // CLI-05: a client with invoices cannot be deleted. AUTH-05: the client belongs to the same user.
+        b.HasOne<Client>().WithMany()
+            .HasForeignKey(x => new { x.UserId, x.ClientId })
+            .HasPrincipalKey(x => new { x.UserId, x.Id })
+            .OnDelete(DeleteBehavior.NoAction);
         b.HasOne<AiSession>().WithMany().HasForeignKey(x => x.AiSessionId).OnDelete(DeleteBehavior.NoAction);
 
         b.Property(x => x.InvoiceNumber).HasColumnType("varchar(20)");
@@ -46,7 +49,11 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         // INV-13: soft-deleted Drafts are hidden everywhere.
         b.HasQueryFilter(QueryFilters.SoftDelete, x => !x.IsDeleted);
 
-        b.HasMany(x => x.LineItems).WithOne().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+        // AUTH-05: a line item belongs to the same user as its invoice.
+        b.HasMany(x => x.LineItems).WithOne()
+            .HasForeignKey(x => new { x.UserId, x.InvoiceId })
+            .HasPrincipalKey(x => new { x.UserId, x.Id })
+            .OnDelete(DeleteBehavior.Cascade);
 
         b.HasIndex(x => new { x.UserId, x.InvoiceNumber })
             .IsUnique()
@@ -63,6 +70,8 @@ internal sealed class InvoiceLineItemConfiguration : IEntityTypeConfiguration<In
     {
         b.ToTable("InvoiceLineItems");
         b.HasKey(x => x.Id);
+        b.Property(x => x.UserId).HasMaxLength(450).IsRequired();
+        b.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
         b.Property(x => x.Description).HasMaxLength(500).IsRequired();
         b.Property(x => x.Quantity).HasPrecision(18, 4);
         b.Property(x => x.TaxPercent).HasPrecision(5, 2);

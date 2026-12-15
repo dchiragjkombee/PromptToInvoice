@@ -1,0 +1,32 @@
+@model PromptToInvoice.Web.Models.Account.ConfirmEmailViewModel
+@{
+    ViewData["Title"] = "Verify email";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <h1 class="h3 mb-3">Verify your email</h1>
+        <p class="text-muted small">Choose the password for your account to finish. It replaces the one entered at sign-up.</p>
+        <form asp-action="ConfirmEmail" method="post" novalidate>
+            <input type="hidden" asp-for="UserId" />
+            <input type="hidden" asp-for="Code" />
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="mb-3">
+                <label asp-for="Password" class="form-label"></label>
+                <input asp-for="Password" class="form-control" autocomplete="new-password" autofocus />
+                <div class="form-text">At least 6 characters, with an uppercase letter, a lowercase letter, a digit and a special character.</div>
+                <span asp-validation-for="Password" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="ConfirmPassword" class="form-label"></label>
+                <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
+                <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Verify email</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

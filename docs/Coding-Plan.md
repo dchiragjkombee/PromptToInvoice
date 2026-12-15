@@ -83,7 +83,7 @@ Deployment to Azure is **not** part of this plan; domain and Azure subscription 
 | Phase | Status |
 |---|---|
 | 1 Foundation | Approved by the owner 2026-12-14 |
-| 2 Accounts | Built 2026-12-14 — MVC AccountController (owner's choice), MailKit SMTP; login security fixes 2026-12-15 (lockout, no account disclosure); real email not yet checked; waiting for owner review |
+| 2 Accounts | Built 2026-12-14 — MVC AccountController (owner's choice), MailKit SMTP; login security fixes 2026-12-15 (lockout, no account disclosure); code review 2026-12-15: 10 findings fixed (password chosen at verification, background email queue, `App:BaseUrl` for email links, encrypted SMTP required, stricter tenant isolation); security review 2026-12-15: no new findings, one older account disclosure at login fixed; real email not yet checked; waiting for owner review |
 | 3–8 | Not started |
 
 ## 5. What the owner sees after each phase

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
+using PromptToInvoice.Application.Abstractions;
 
 namespace PromptToInvoice.Web.Tests;
 
@@ -25,8 +26,8 @@ public sealed partial class AccountSecurityTests(WebAppFixture app) : IClassFixt
         Assert.Equal(await RegisterAsync(unknown), await RegisterAsync(existing));
 
         // The owner of the address is told by email instead.
-        Assert.Single(app.Emails.SentTo(unknown));
-        Assert.Single(app.Emails.SentTo(existing));
+        await app.Emails.WaitForAsync(unknown);
+        await app.Emails.WaitForAsync(existing);
     }
 
     [Fact]
@@ -52,14 +53,33 @@ public sealed partial class AccountSecurityTests(WebAppFixture app) : IClassFixt
         Assert.Equal(unknownPage.Text, existingPage.Text);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Login_after_sign_up_answers_the_same_for_new_and_existing_email(bool confirmed)
+    {
+        // Signing up with someone's email and then logging in with that password must not show whether the sign-up
+        // created the account.
+        var existing = await app.CreateAccountAsync(confirmed);
+        var unknown = WebAppFixture.NewEmail();
+        await RegisterAsync(existing);
+        await RegisterAsync(unknown);
+
+        var existingPage = await LoginAsync(app.CreateClient(Https), existing, NewPassword);
+        var unknownPage = await LoginAsync(app.CreateClient(Https), unknown, NewPassword);
+
+        Assert.False(unknownPage.LoggedIn);
+        Assert.Equal(existingPage.Text, unknownPage.Text);
+    }
+
     [Fact]
-    public async Task Unverified_user_with_the_right_password_is_told_to_verify()
+    public async Task Failed_login_mentions_that_the_email_may_not_be_verified()
     {
         var email = await app.CreateAccountAsync(confirmed: false);
 
         var page = await LoginAsync(app.CreateClient(Https), email, WebAppFixture.Password);
 
-        Assert.Contains("Please verify your email", page.Text);
+        Assert.Contains("not verified", page.Text);
     }
 
     [Fact]
@@ -69,6 +89,116 @@ public sealed partial class AccountSecurityTests(WebAppFixture app) : IClassFixt
         var code = Encode("not-a-real-token");
 
         Assert.Equal(await ResetAsync(WebAppFixture.NewEmail(), code), await ResetAsync(existing, code));
+    }
+
+    [Fact]
+    public async Task Pages_that_send_email_do_not_wait_for_the_mail_server()
+    {
+        // Waiting only when the account exists would reveal it through the response time.
+        var confirmed = await app.CreateAccountAsync();
+        var unconfirmed = await app.CreateAccountAsync(confirmed: false);
+
+        using (app.Emails.Hang())
+        {
+            await PostEmailAsync("/Account/ForgotPassword", confirmed).WaitAsync(TimeSpan.FromSeconds(10));
+            await PostEmailAsync("/Account/ResendConfirmation", unconfirmed).WaitAsync(TimeSpan.FromSeconds(10));
+        }
+
+        await app.Emails.WaitForAsync(confirmed);
+        await app.Emails.WaitForAsync(unconfirmed);
+    }
+
+    [Fact]
+    public async Task Failed_login_checks_one_password_hash_whether_or_not_the_account_exists()
+    {
+        var confirmed = await app.CreateAccountAsync();
+        var unconfirmed = await app.CreateAccountAsync(confirmed: false);
+        var locked = await app.CreateAccountAsync();
+        await FailFiveTimesAsync(app.CreateClient(Https), locked);
+
+        foreach (var email in new[] { WebAppFixture.NewEmail(), confirmed, unconfirmed, locked })
+        {
+            var before = app.Hasher.Checks;
+            await LoginAsync(app.CreateClient(Https), email, WrongPassword);
+            Assert.Equal(1, app.Hasher.Checks - before);
+        }
+    }
+
+    // ---------- Sign-up and verification (AUTH-01, AUTH-02) ----------
+
+    [Fact]
+    public async Task Verifying_the_email_replaces_a_password_chosen_by_someone_else()
+    {
+        // An attacker signed up first with the victim's email and knows that password.
+        var victim = await app.CreateAccountAsync(confirmed: false);
+        await RegisterAsync(victim);
+        var link = LinkIn(await app.Emails.WaitForAsync(victim));
+
+        await ChoosePasswordAsync(victim, link);
+
+        Assert.False((await LoginAsync(app.CreateClient(Https), victim, WebAppFixture.Password)).LoggedIn);
+        Assert.True((await LoginAsync(app.CreateClient(Https), victim, NewPassword)).LoggedIn);
+    }
+
+    [Fact]
+    public async Task Opening_the_verification_link_alone_does_not_verify_the_email()
+    {
+        var email = await app.CreateAccountAsync(confirmed: false);
+        await PostEmailAsync("/Account/ResendConfirmation", email);
+        var link = LinkIn(await app.Emails.WaitForAsync(email));
+
+        await app.CreateClient(Https).GetStringAsync(link.PathAndQuery);
+
+        Assert.False(await IsConfirmedAsync(email));
+    }
+
+    [Fact]
+    public async Task A_weak_password_does_not_verify_the_email_and_the_link_still_works()
+    {
+        var email = await app.CreateAccountAsync(confirmed: false);
+        await PostEmailAsync("/Account/ResendConfirmation", email);
+        var link = LinkIn(await app.Emails.WaitForAsync(email));
+
+        await ChoosePasswordAsync(email, link, "weakpassword");
+        Assert.False(await IsConfirmedAsync(email));
+
+        await ChoosePasswordAsync(email, link);
+        Assert.True(await IsConfirmedAsync(email));
+    }
+
+    [Fact]
+    public async Task A_used_verification_link_cannot_change_the_password_again()
+    {
+        var email = await app.CreateAccountAsync(confirmed: false);
+        await PostEmailAsync("/Account/ResendConfirmation", email);
+        var link = LinkIn(await app.Emails.WaitForAsync(email));
+        await ChoosePasswordAsync(email, link);
+
+        var page = await app.CreateClient(Https).GetStringAsync(link.PathAndQuery);
+
+        Assert.Contains("Link not valid", page);
+        Assert.True(await HasPasswordAsync(email, NewPassword));
+    }
+
+    [Fact]
+    public async Task Email_with_an_apostrophe_can_sign_up()
+    {
+        var email = $"o'brien.{WebAppFixture.NewEmail()}";
+
+        await RegisterAsync(email);
+
+        await app.Emails.WaitForAsync(email);
+    }
+
+    [Fact]
+    public async Task Email_links_ignore_the_Host_header()
+    {
+        var email = await app.CreateAccountAsync();
+        var client = app.CreateClient(new() { BaseAddress = new Uri("https://evil.example"), AllowAutoRedirect = false });
+
+        await PostAsync(client, "/Account/ForgotPassword", email, new() { ["Email"] = email });
+
+        Assert.Equal("https://localhost:7260", LinkIn(await app.Emails.WaitForAsync(email)).GetLeftPart(UriPartial.Authority));
     }
 
     // ---------- Password guessing ----------
@@ -81,12 +211,10 @@ public sealed partial class AccountSecurityTests(WebAppFixture app) : IClassFixt
         Assert.True((await LoginAsync(app.CreateClient(Https), email, WebAppFixture.Password)).LoggedIn);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Five_wrong_passwords_lock_the_account(bool confirmed)
+    [Fact]
+    public async Task Five_wrong_passwords_lock_the_account()
     {
-        var email = await app.CreateAccountAsync(confirmed);
+        var email = await app.CreateAccountAsync();
         var client = app.CreateClient(Https);
         var wrong = await FailFiveTimesAsync(client, email);
 
@@ -141,6 +269,26 @@ public sealed partial class AccountSecurityTests(WebAppFixture app) : IClassFixt
             ["Email"] = email, ["Code"] = code, ["Password"] = NewPassword, ["ConfirmPassword"] = NewPassword,
         })).Text;
 
+    private Task<Page> PostEmailAsync(string url, string email) =>
+        PostAsync(app.CreateClient(Https), url, email, new() { ["Email"] = email });
+
+    /// <summary>Opens the verification link and submits the password form on it.</summary>
+    private Task<Page> ChoosePasswordAsync(string email, Uri link, string password = NewPassword)
+    {
+        var query = QueryHelpers.ParseQuery(link.Query);
+        return PostAsync(app.CreateClient(Https), link.PathAndQuery, email, new()
+        {
+            ["UserId"] = query["userId"].ToString(), ["Code"] = query["code"].ToString(),
+            ["Password"] = password, ["ConfirmPassword"] = password,
+        });
+    }
+
+    private static Uri LinkIn(IReadOnlyList<EmailMessage> emails) =>
+        new(WebUtility.HtmlDecode(LinkPattern().Match(emails[^1].HtmlBody).Groups[1].Value));
+
+    private Task<bool> IsConfirmedAsync(string email) =>
+        app.WithUsersAsync(async users => (await users.FindByEmailAsync(email))!.EmailConfirmed);
+
     private Task<bool> HasPasswordAsync(string email, string password) =>
         app.WithUsersAsync(async users => await users.CheckPasswordAsync((await users.FindByEmailAsync(email))!, password));
 
@@ -164,4 +312,7 @@ public sealed partial class AccountSecurityTests(WebAppFixture app) : IClassFixt
 
     [GeneratedRegex("name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"")]
     private static partial Regex TokenPattern();
+
+    [GeneratedRegex("href=\"([^\"]+)\"")]
+    private static partial Regex LinkPattern();
 }

@@ -13,6 +13,12 @@ public sealed class SmtpOptions
     /// <summary>Usually 587 (STARTTLS) or 465 (SSL).</summary>
     public int Port { get; set; } = 587;
 
+    /// <summary>
+    /// Allows sending without encryption when the server offers none. Only for a local test mail server:
+    /// the password and every email can then be read on the network.
+    /// </summary>
+    public bool AllowUnencrypted { get; set; }
+
     public string? Username { get; set; }
 
     public string? Password { get; set; }

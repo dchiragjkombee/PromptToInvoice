@@ -40,13 +40,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
         AddTenantFilter<BusinessProfile>(builder);
         AddTenantFilter<Client>(builder);
         AddTenantFilter<Invoice>(builder);
+        AddTenantFilter<InvoiceLineItem>(builder);
         AddTenantFilter<InvoiceNumberSequence>(builder);
         AddTenantFilter<AiSession>(builder);
+        AddTenantFilter<AiMessage>(builder);
         AddTenantFilter<AiUsage>(builder);
     }
 
-    private void AddTenantFilter<T>(ModelBuilder builder) where T : class, IUserOwned =>
+    private void AddTenantFilter<T>(ModelBuilder builder) where T : class, IUserOwned
+    {
         builder.Entity<T>().HasQueryFilter(QueryFilters.Tenant, x => x.UserId == CurrentUserId);
+
+        // Adds "AND UserId = ..." to every UPDATE and DELETE, so an object that was not loaded from the database
+        // cannot overwrite another user's row by carrying its id (DbUpdateConcurrencyException).
+        builder.Entity<T>().Property(x => x.UserId).IsConcurrencyToken();
+    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -69,7 +77,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUser? 
     }
 
     /// <summary>
-    /// When a user is signed in: new rows get that user's id, and writing another user's row is refused.
+    /// When a user is signed in: new rows get that user's id, and writing another user's row is refused
+    /// (a false UserId on a detached object is caught by the concurrency token in AddTenantFilter).
     /// Without a signed-in user (tests, background jobs) the caller must set UserId itself.
     /// </summary>
     private void ApplyTenantRules()

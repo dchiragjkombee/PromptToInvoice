@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Options;
 using PromptToInvoice.Application.Abstractions;
+using PromptToInvoice.Web.Infrastructure;
 using PromptToInvoice.Web.Models.Account;
 
 namespace PromptToInvoice.Web.Controllers;
@@ -14,9 +16,14 @@ namespace PromptToInvoice.Web.Controllers;
 public sealed class AccountController(
     UserManager<IdentityUser> userManager,
     SignInManager<IdentityUser> signInManager,
-    IEmailSender emailSender,
+    IEmailQueue emailQueue,
+    IOptions<AppOptions> appOptions,
     ILogger<AccountController> logger) : Controller
 {
+    /// <summary>Checked when there is no real hash to check. Made with the same (default) settings as real ones.</summary>
+    private static readonly string DummyPasswordHash =
+        new PasswordHasher<IdentityUser>().HashPassword(new IdentityUser(), Guid.NewGuid().ToString());
+
     // ---------- Sign-up (AUTH-01, AUTH-02) ----------
 
     [HttpGet]
@@ -40,27 +47,28 @@ public sealed class AccountController(
             return View(model);
         }
 
-        bool sent;
         if (emailTaken)
         {
             // The page must not reveal that the account exists; only the owner of the address is told, by email.
             var existing = await userManager.FindByEmailAsync(model.Email);
-            sent = existing is not null && (await userManager.IsEmailConfirmedAsync(existing)
-                ? await TrySendAccountExistsEmailAsync(existing)
-                : await TrySendConfirmationEmailAsync(existing));
+            if (existing is not null && await userManager.IsEmailConfirmedAsync(existing))
+            {
+                SendAccountExistsEmail(existing);
+            }
+            else if (existing is not null)
+            {
+                await SendConfirmationEmailAsync(existing);
+            }
         }
         else
         {
             logger.LogInformation("New account created");
-            sent = await TrySendConfirmationEmailAsync(user);
+            await SendConfirmationEmailAsync(user);
         }
 
-        return sent
-            ? MessageView("Check your email",
-                $"We sent an email to {model.Email}. Open the link in it to continue, then log in.")
-            : MessageView("Email could not be sent",
-                "We could not send the verification email. Please try \"Resend verification email\" on the login page later.",
-                showLoginLink: true);
+        return MessageView("Check your email",
+            $"We sent an email to {model.Email}. Open the link in it to continue. " +
+            "If it does not arrive, use \"Resend verification email\" on the login page.");
     }
 
     [HttpGet]
@@ -71,13 +79,44 @@ public sealed class AccountController(
             return RedirectToAction("Index", "Home");
         }
 
-        var user = await userManager.FindByIdAsync(userId);
-        var ok = user is not null
-                 && (await userManager.ConfirmEmailAsync(user, Decode(code))).Succeeded;
+        return await FindUserToConfirmAsync(userId, code) is null
+            ? InvalidConfirmationLink()
+            : View(new ConfirmEmailViewModel { UserId = userId, Code = code });
+    }
 
-        return ok
-            ? MessageView("Email verified", "Thank you — your email is verified. You can log in now.", showLoginLink: true)
-            : MessageView("Link not valid", "This verification link is not valid or has expired. Use \"Resend verification email\" on the login page.", showLoginLink: true);
+    /// <summary>
+    /// Verifies the email and sets a new password. The sign-up password is not kept: anyone could have signed up
+    /// with this address, and they must not be able to log in once its real owner verifies it.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailViewModel model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        var user = await FindUserToConfirmAsync(model.UserId, model.Code);
+        if (user is null)
+        {
+            return InvalidConfirmationLink();
+        }
+
+        // Password first, so the old one never works on a verified account. This also ends the link's validity.
+        var result = await userManager.ResetPasswordAsync(
+            user, await userManager.GeneratePasswordResetTokenAsync(user), model.Password);
+        if (result.Succeeded)
+        {
+            result = await userManager.ConfirmEmailAsync(user, await userManager.GenerateEmailConfirmationTokenAsync(user));
+        }
+        if (!result.Succeeded)
+        {
+            AddErrors(result);
+            return View(model);
+        }
+
+        await EndLockoutAsync(user);
+        return MessageView("Email verified", "Thank you — your email is verified. You can log in now.", showLoginLink: true);
     }
 
     [HttpGet]
@@ -94,7 +133,7 @@ public sealed class AccountController(
         var user = await userManager.FindByEmailAsync(model.Email);
         if (user is not null && !await userManager.IsEmailConfirmedAsync(user))
         {
-            await TrySendConfirmationEmailAsync(user);
+            await SendConfirmationEmailAsync(user);
         }
 
         // Same answer whether or not the account exists, so emails cannot be probed.
@@ -115,6 +154,14 @@ public sealed class AccountController(
             return View(model);
         }
 
+        // Identity checks no password for an unknown email, an unverified account or a locked one. Do the same slow
+        // work here, so the response time does not show the difference.
+        var account = await userManager.FindByNameAsync(model.Email);
+        if (account is null || !await userManager.IsEmailConfirmedAsync(account) || await userManager.IsLockedOutAsync(account))
+        {
+            userManager.PasswordHasher.VerifyHashedPassword(account ?? new IdentityUser(), DummyPasswordHash, model.Password);
+        }
+
         // Repeated wrong passwords lock the account for a while (Identity defaults: 5 attempts, 5 minutes).
         var result = await signInManager.PasswordSignInAsync(model.Email, model.Password, model.RememberMe, lockoutOnFailure: true);
         if (result.Succeeded)
@@ -122,39 +169,12 @@ public sealed class AccountController(
             return LocalRedirect(Url.IsLocalUrl(model.ReturnUrl) ? model.ReturnUrl! : Url.Action("Index", "Home")!);
         }
 
-        if (result.IsNotAllowed && await IsUnverifiedUsersPasswordAsync(model))
-        {
-            ModelState.AddModelError(string.Empty, "Please verify your email before logging in.");
-            ViewData["ShowResend"] = true;
-        }
-        else
-        {
-            // One message for unknown email, wrong password and locked account, so emails cannot be probed.
-            ModelState.AddModelError(string.Empty,
-                "Invalid email or password. After several failed attempts, login is paused for a few minutes.");
-        }
+        // One message for every failure, so emails cannot be probed. An unverified account must not get its own message:
+        // anyone can sign up with an email and then log in, and the answer would show if that email was already taken.
+        ModelState.AddModelError(string.Empty,
+            "Invalid email or password, or the email is not verified yet. " +
+            "After several failed attempts, login is paused for a few minutes.");
         return View(model);
-    }
-
-    /// <summary>
-    /// Identity answers "not allowed" for an unverified account before it checks the password or counts failures,
-    /// so both are done here.
-    /// </summary>
-    private async Task<bool> IsUnverifiedUsersPasswordAsync(LoginViewModel model)
-    {
-        var user = await userManager.FindByNameAsync(model.Email);
-        if (user is null || await userManager.IsLockedOutAsync(user))
-        {
-            return false;
-        }
-
-        if (await userManager.CheckPasswordAsync(user, model.Password))
-        {
-            return true;
-        }
-
-        await userManager.AccessFailedAsync(user);
-        return false;
     }
 
     [HttpPost]
@@ -181,9 +201,9 @@ public sealed class AccountController(
         if (user is not null && await userManager.IsEmailConfirmedAsync(user))
         {
             var code = Encode(await userManager.GeneratePasswordResetTokenAsync(user));
-            var link = Url.Action(nameof(ResetPassword), "Account", new { code }, Request.Scheme)!;
-            await TrySendAsync(user.Email!, "Reset your PromptToInvoice password",
-                $"<p>To choose a new password, <a href=\"{HtmlEncoder.Default.Encode(link)}\">click here</a>.</p>" +
+            var link = EmailLink(nameof(ResetPassword), new { code });
+            Send(user.Email!, "Reset your PromptToInvoice password",
+                $"<p>To choose a new password, <a href=\"{link}\">click here</a>.</p>" +
                 "<p>If you did not ask for this, you can ignore this email.</p>");
         }
 
@@ -221,45 +241,55 @@ public sealed class AccountController(
         }
 
         // The user proved they own the email, so end any lockout from earlier wrong passwords.
-        await userManager.SetLockoutEndDateAsync(user!, null);
-        await userManager.ResetAccessFailedCountAsync(user!);
+        await EndLockoutAsync(user!);
 
         return MessageView("Password changed", "Your password has been reset. You can log in now.", showLoginLink: true);
     }
 
     // ---------- Helpers ----------
 
-    private async Task<bool> TrySendConfirmationEmailAsync(IdentityUser user)
+    /// <summary>The unverified user a verification link belongs to, or null when the link is not valid.</summary>
+    private async Task<IdentityUser?> FindUserToConfirmAsync(string userId, string code)
+    {
+        var user = await userManager.FindByIdAsync(userId);
+        return user is not null
+               && !await userManager.IsEmailConfirmedAsync(user)
+               && await userManager.VerifyUserTokenAsync(user, userManager.Options.Tokens.EmailConfirmationTokenProvider,
+                   UserManager<IdentityUser>.ConfirmEmailTokenPurpose, Decode(code))
+            ? user
+            : null;
+    }
+
+    private ViewResult InvalidConfirmationLink() => MessageView("Link not valid",
+        "This verification link is not valid or has expired. Use \"Resend verification email\" on the login page.", showLoginLink: true);
+
+    private async Task EndLockoutAsync(IdentityUser user)
+    {
+        await userManager.SetLockoutEndDateAsync(user, null);
+        await userManager.ResetAccessFailedCountAsync(user);
+    }
+
+    private async Task SendConfirmationEmailAsync(IdentityUser user)
     {
         var code = Encode(await userManager.GenerateEmailConfirmationTokenAsync(user));
-        var link = Url.Action(nameof(ConfirmEmail), "Account", new { userId = user.Id, code }, Request.Scheme)!;
-        return await TrySendAsync(user.Email!, "Verify your PromptToInvoice email",
-            $"<p>Welcome to PromptToInvoice.</p><p>Please verify your email by <a href=\"{HtmlEncoder.Default.Encode(link)}\">clicking here</a>.</p>");
+        var link = EmailLink(nameof(ConfirmEmail), new { userId = user.Id, code });
+        Send(user.Email!, "Verify your PromptToInvoice email",
+            $"<p>Welcome to PromptToInvoice.</p><p>To verify your email and choose your password, <a href=\"{link}\">click here</a>.</p>" +
+            "<p>If you did not sign up, you can ignore this email.</p>");
     }
 
-    private Task<bool> TrySendAccountExistsEmailAsync(IdentityUser user)
-    {
-        var login = HtmlEncoder.Default.Encode(Url.Action(nameof(Login), "Account", null, Request.Scheme)!);
-        var forgot = HtmlEncoder.Default.Encode(Url.Action(nameof(ForgotPassword), "Account", null, Request.Scheme)!);
-        return TrySendAsync(user.Email!, "You already have a PromptToInvoice account",
-            $"<p>Someone tried to sign up with this email, but it already has an account.</p>" +
-            $"<p>You can <a href=\"{login}\">log in</a> or <a href=\"{forgot}\">reset your password</a>.</p>" +
+    private void SendAccountExistsEmail(IdentityUser user) =>
+        Send(user.Email!, "You already have a PromptToInvoice account",
+            "<p>Someone tried to sign up with this email, but it already has an account.</p>" +
+            $"<p>You can <a href=\"{EmailLink(nameof(Login))}\">log in</a> or <a href=\"{EmailLink(nameof(ForgotPassword))}\">reset your password</a>.</p>" +
             "<p>If this was not you, you can ignore this email.</p>");
-    }
 
-    private async Task<bool> TrySendAsync(string to, string subject, string html)
-    {
-        try
-        {
-            await emailSender.SendAsync(new EmailMessage(to, subject, html), HttpContext.RequestAborted);
-            return true;
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Sending email '{Subject}' failed", subject);
-            return false;
-        }
-    }
+    /// <summary>Emails go through the queue: waiting for the mail server would show that the account exists.</summary>
+    private void Send(string to, string subject, string html) => emailQueue.Enqueue(new EmailMessage(to, subject, html));
+
+    /// <summary>An HTML-encoded link to an account page, on the configured address (see <see cref="AppOptions.BaseUrl"/>).</summary>
+    private string EmailLink(string action, object? values = null) =>
+        HtmlEncoder.Default.Encode(new Uri(new Uri(appOptions.Value.BaseUrl), Url.Action(action, "Account", values)!).AbsoluteUri);
 
     private static string Encode(string token) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
 

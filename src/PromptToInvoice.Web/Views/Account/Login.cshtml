@@ -9,10 +9,6 @@
         <form asp-action="Login" method="post" novalidate>
             <input type="hidden" asp-for="ReturnUrl" />
             <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-            @if (ViewData["ShowResend"] is true)
-            {
-                <p class="small"><a asp-action="ResendConfirmation">Resend verification email</a></p>
-            }
 
             <div class="mb-3">
                 <label asp-for="Email" class="form-label"></label>

@@ -73,7 +73,7 @@ The MVP has no subscription billing. All MVP users are free.
 | ID | Requirement |
 |---|---|
 | AUTH-01 | The user can sign up with email and password. |
-| AUTH-02 | Email verification is required after sign-up. |
+| AUTH-02 | Email verification is required after sign-up. The user chooses the password again after opening the verification link; the sign-up password is not kept (owner decision 2026-12-15), so nobody can prepare an account with someone else's email. |
 | AUTH-03 | The user can log in and log out with email and password. |
 | AUTH-04 | The user can reset their password by email. |
 | AUTH-05 | Each user can see and change only their own data (tenant isolation). |
