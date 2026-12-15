@@ -26,6 +26,7 @@ The owner's main goal is to learn AI-driven development, so the process matters 
 3. Review in a new session: `/code-review` and `/security-review`.
 4. The owner runs the app and tries it.
 5. Update the phase status in `docs/Coding-Plan.md`, then commit. Commit or push only when the owner asks.
+   After a push, check that the CI run on GitHub is green.
 
 ## Commands
 

@@ -45,7 +45,7 @@ PromptToInvoice/
 │  ├─ PromptToInvoice.Infrastructure/→ EF Core DbContext, migrations, stored procedures,
 │  │                                   Claude client, SMTP, QuestPDF, background jobs
 │  └─ PromptToInvoice.Web/           → ASP.NET Core MVC: controllers, Razor views,
-│                                      Bootstrap + jQuery, Identity UI
+│                                      Bootstrap + jQuery, Identity (MVC account pages)
 └─ tests/
    ├─ PromptToInvoice.Domain.Tests/        → xUnit: calculations, rounding, status rules
    ├─ PromptToInvoice.Application.Tests/   → xUnit: use cases with fakes
@@ -72,7 +72,7 @@ PromptToInvoice/
 | 5 | PDF and email | QuestPDF document matching the approved mockup (A4/Letter, date format, color, logo, DRAFT label); download; send by email with PDF attached → Sent | OUT-01..07, TPL-01..02, INV-07 | PDF matches the mockup; email sends through the configured SMTP server |
 | 6 | AI generation | Claude Sonnet 5.5 via Microsoft.Extensions.AI; prompt page; structured extraction; follow-up questions; new-client confirmation; currency order; daily limit (10, user's timezone); AI history saved | AI-01..12, CLI-04, CUR-03 | A prompt produces a correct Draft; limit and history work; tested with a set of sample prompts |
 | 7 | Dashboard | Totals per currency and monthly chart with currency selector, using the stored procedures | DASH-01..02 | Dashboard shows correct numbers for test data |
-| 8 | Quality and CI | GitHub Actions build + tests, final responsive check on mobile width, README with setup steps | NFR-05, NFR-07, NFR-08 | CI is green on GitHub; owner can run the app from the README |
+| 8 | Quality | CI was moved forward to Phase 2 (owner, 2026-12-15). Final responsive check on mobile width, README with setup steps | NFR-05, NFR-07, NFR-08 | CI still green; owner can run the app from the README |
 
 Deployment to Azure is **not** part of this plan; domain and Azure subscription are asked before deployment (Requirements §11).
 
