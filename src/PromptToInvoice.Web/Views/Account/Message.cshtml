@@ -1,0 +1,15 @@
+@model PromptToInvoice.Web.Models.Account.AccountMessageViewModel
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-6 text-center py-4">
+        <h1 class="h3 mb-3">@Model.Title</h1>
+        <p>@Model.Message</p>
+        @if (Model.ShowLoginLink)
+        {
+            <a class="btn btn-primary" asp-action="Login">Go to log in</a>
+        }
+    </div>
+</div>

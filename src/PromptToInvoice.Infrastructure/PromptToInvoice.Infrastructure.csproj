@@ -1,0 +1,26 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Infrastructure: EF Core, stored procedures, and (later) Claude, SMTP and QuestPDF. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\PromptToInvoice.Application\PromptToInvoice.Application.csproj" />
+    <ProjectReference Include="..\PromptToInvoice.Domain\PromptToInvoice.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Stored procedure scripts are embedded and applied by EF Core migrations. -->
+    <EmbeddedResource Include="Persistence\StoredProcedures\*.sql" />
+  </ItemGroup>
+
+</Project>

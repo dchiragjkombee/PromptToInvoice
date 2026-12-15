@@ -1,0 +1,18 @@
+﻿@{
+    ViewData["Title"] = "Home";
+}
+
+<div class="text-center py-5">
+    <h1 class="display-5">PromptToInvoice</h1>
+    <p class="text-muted">Describe your work in plain English and get a ready-to-send invoice.</p>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <p>You are logged in as <strong>@User.Identity.Name</strong>.</p>
+        <p class="small text-muted">Business profile, clients and invoices come in the next phases.</p>
+    }
+    else
+    {
+        <a class="btn btn-primary me-2" asp-controller="Account" asp-action="Register">Create account</a>
+        <a class="btn btn-outline-secondary" asp-controller="Account" asp-action="Login">Log in</a>
+    }
+</div>

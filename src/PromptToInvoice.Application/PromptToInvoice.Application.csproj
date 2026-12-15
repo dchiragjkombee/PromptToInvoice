@@ -1,0 +1,9 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Application: use cases, interfaces and DTOs. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\PromptToInvoice.Domain\PromptToInvoice.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

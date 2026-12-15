@@ -1,0 +1,5 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Domain: entities, enums and business rules. No dependencies on other projects or packages. -->
+
+</Project>

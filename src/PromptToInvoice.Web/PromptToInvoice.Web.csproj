@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup>  <UserSecretsId>f962a2ad-58e1-4584-9711-84abe78467ee</UserSecretsId>
+  </PropertyGroup>
+
+  <!-- Web: ASP.NET Core MVC (controllers, Razor views, Bootstrap + jQuery). -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\PromptToInvoice.Application\PromptToInvoice.Application.csproj" />
+    <ProjectReference Include="..\PromptToInvoice.Infrastructure\PromptToInvoice.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" />
+    <!-- Needed so `dotnet ef` can use this project as the startup project. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

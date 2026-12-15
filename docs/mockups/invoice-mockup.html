@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PromptToInvoice — Invoice PDF Mockup</title>
+<style>
+  :root {
+    --accent: #1F4E79;          /* user-selected brand color (TPL-02) */
+    --ink: #1d1d1f;
+    --muted: #6b6b70;
+    --line: #dcdce0;
+    --soft: #f4f6f9;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: #e9eaee;
+  }
+
+  /* ---------- Review toolbar (not part of the PDF) ---------- */
+  .toolbar {
+    position: sticky; top: 0; z-index: 10;
+    background: #fff; border-bottom: 1px solid var(--line);
+    padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 18px; align-items: center;
+    font-size: 13px;
+  }
+  .toolbar strong { margin-right: 6px; }
+  .toolbar label { margin-right: 10px; cursor: pointer; }
+  .toolbar .note { color: var(--muted); }
+  .toolbar input[type=color] { vertical-align: middle; width: 32px; height: 22px; border: 0; padding: 0; }
+
+  /* ---------- Page ---------- */
+  .page {
+    background: #fff;
+    margin: 24px auto;
+    box-shadow: 0 2px 14px rgba(0,0,0,.12);
+    padding: 18mm 16mm;
+    position: relative;
+  }
+  .page.a4     { width: 210mm;   min-height: 297mm; }
+  .page.letter { width: 215.9mm; min-height: 279.4mm; }
+  .size-tag {
+    position: absolute; top: -20px; right: 0; font-size: 11px; color: var(--muted);
+  }
+
+  /* Header */
+  .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+  .logo { width: 120px; height: 56px; }
+  .seller { margin-top: 10px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+  .seller .name { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .title { text-align: right; }
+  .title h1 {
+    margin: 0; font-size: 30px; letter-spacing: 3px; color: var(--accent); font-weight: 700;
+  }
+  .meta { margin-top: 10px; font-size: 12px; border-collapse: collapse; margin-left: auto; }
+  .meta td { padding: 2px 0 2px 16px; }
+  .meta td:first-child { color: var(--muted); text-align: right; }
+  .meta td:last-child { text-align: right; font-weight: 600; }
+  .draft-label { color: #b3261e; letter-spacing: 1px; }
+
+  .rule { height: 3px; background: var(--accent); margin: 18px 0 16px; border: 0; }
+
+  /* Bill to */
+  .parties { display: flex; justify-content: space-between; gap: 24px; font-size: 12px; line-height: 1.5; }
+  .label { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); font-weight: 700; margin-bottom: 4px; }
+  .buyer .name { font-size: 14px; font-weight: 600; }
+
+  /* Lines */
+  table.lines { width: 100%; border-collapse: collapse; margin-top: 22px; font-size: 12px; }
+  table.lines th {
+    background: var(--accent); color: #fff; text-align: left; font-weight: 600;
+    padding: 8px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px;
+  }
+  table.lines td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.lines .num { text-align: right; white-space: nowrap; }
+  table.lines tr:nth-child(even) td { background: var(--soft); }
+  .sub { color: var(--muted); font-size: 11px; }
+
+  /* Totals */
+  .totals-wrap { display: flex; justify-content: flex-end; margin-top: 14px; }
+  table.totals { border-collapse: collapse; font-size: 12px; min-width: 280px; }
+  table.totals td { padding: 5px 10px; }
+  table.totals td:last-child { text-align: right; white-space: nowrap; }
+  table.totals tr.grand td {
+    border-top: 2px solid var(--accent); font-size: 15px; font-weight: 700; padding-top: 9px; color: var(--accent);
+  }
+
+  /* Bottom */
+  .bottom { display: flex; gap: 24px; margin-top: 30px; font-size: 11.5px; line-height: 1.55; }
+  .bottom > div { flex: 1; }
+  .box { background: var(--soft); padding: 10px 12px; border-left: 3px solid var(--accent); }
+
+  .footer {
+    position: absolute; left: 16mm; right: 16mm; bottom: 12mm;
+    border-top: 1px solid var(--line); padding-top: 6px;
+    font-size: 10px; color: var(--muted); display: flex; justify-content: space-between;
+  }
+
+  /* Review notes (not part of the PDF) */
+  .review {
+    width: 210mm; margin: 0 auto 40px; background: #fffbe6; border: 1px solid #e8d77a;
+    padding: 14px 18px; font-size: 13px; line-height: 1.55;
+  }
+  .review h2 { margin: 0 0 6px; font-size: 15px; }
+  .review ol { margin: 6px 0 0 18px; padding: 0; }
+
+  @media print {
+    body { background: #fff; }
+    .toolbar, .review, .size-tag { display: none; }
+    .page { margin: 0; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span><strong>Page size:</strong>
+    <label><input type="radio" name="size" value="a4" checked> A4</label>
+    <label><input type="radio" name="size" value="letter"> US Letter</label></span>
+  <span><strong>Status:</strong>
+    <label><input type="radio" name="status" value="sent" checked> Sent</label>
+    <label><input type="radio" name="status" value="draft"> Draft</label></span>
+  <span><strong>Date format:</strong>
+    <label><input type="radio" name="df" value="us" checked> 12/14/2026</label>
+    <label><input type="radio" name="df" value="eu"> 14/12/2026</label>
+    <label><input type="radio" name="df" value="iso"> 2026-12-14</label></span>
+  <span><strong>Brand color:</strong> <input type="color" id="color" value="#1F4E79"></span>
+  <span class="note">Toolbar and yellow notes are for review only — they are not part of the PDF.</span>
+</div>
+
+<div class="page a4" id="page">
+  <span class="size-tag" id="sizeTag">A4 · 210 × 297 mm</span>
+
+  <div class="header">
+    <div>
+      <!-- Logo placeholder: user uploads PNG/JPG/SVG, max 1 MB -->
+      <svg class="logo" viewBox="0 0 120 56" aria-label="Business logo">
+        <rect x="1" y="1" width="118" height="54" rx="6" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4"/>
+        <text x="60" y="33" text-anchor="middle" font-size="13" fill="var(--accent)" font-family="Segoe UI, Arial">YOUR LOGO</text>
+      </svg>
+      <div class="seller">
+        <div class="name">Brightline Studio LLC</div>
+        120 Market Street, Suite 400<br>
+        San Francisco, CA 94105, USA<br>
+        billing@brightline.example · +1 415 555 0134<br>
+        Tax ID: 12-3456789
+      </div>
+    </div>
+    <div class="title">
+      <h1>INVOICE</h1>
+      <table class="meta">
+        <tr><td>Invoice No.</td><td id="invNo">INV-2026-0042</td></tr>
+        <tr><td>Issue date</td><td class="date" data-y="2026" data-m="12" data-d="14"></td></tr>
+        <tr><td>Due date</td><td class="date" data-y="2027" data-m="1" data-d="13"></td></tr>
+        <tr><td>PO number</td><td>PO-88213</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <hr class="rule">
+
+  <div class="parties">
+    <div class="buyer">
+      <div class="label">Bill to</div>
+      <div class="name">Acme Corp</div>
+      Attn: Accounts Payable<br>
+      500 Harbor Blvd<br>
+      Seattle, WA 98101, USA<br>
+      ap@acme.example<br>
+      Tax ID: 98-7654321
+    </div>
+    <div style="text-align:right">
+      <div class="label">Amount due</div>
+      <div style="font-size:22px;font-weight:700;color:var(--accent)">USD 1,620.00</div>
+      <div class="sub">Due <span class="date" data-y="2027" data-m="1" data-d="13"></span></div>
+    </div>
+  </div>
+
+  <table class="lines">
+    <thead>
+      <tr>
+        <th style="width:52%">Description</th>
+        <th class="num">Qty</th>
+        <th class="num">Rate</th>
+        <th class="num">Tax</th>
+        <th class="num">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Strategy consulting<div class="sub">Discovery workshops and roadmap, December 2026</div></td>
+        <td class="num">10</td>
+        <td class="num">120.00</td>
+        <td class="num">20%</td>
+        <td class="num">1,200.00</td>
+      </tr>
+      <tr>
+        <td>Design review</td>
+        <td class="num">1</td>
+        <td class="num">300.00</td>
+        <td class="num">20%</td>
+        <td class="num">300.00</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="totals-wrap">
+    <table class="totals">
+      <tr><td>Subtotal</td><td>1,500.00</td></tr>
+      <tr><td>Discount (10%)</td><td>−150.00</td></tr>
+      <tr><td>Tax (20%)</td><td>270.00</td></tr>
+      <tr class="grand"><td>Total (USD)</td><td>1,620.00</td></tr>
+    </table>
+  </div>
+
+  <div class="bottom">
+    <div>
+      <div class="label">Payment details</div>
+      <div class="box">
+        Bank: First Example Bank<br>
+        Account name: Brightline Studio LLC<br>
+        Account no.: 000123456789 · Routing: 000000000<br>
+        Reference: <span class="refNo">INV-2026-0042</span>
+      </div>
+    </div>
+    <div>
+      <div class="label">Terms</div>
+      Payment due within 30 days of the issue date.
+      <div class="label" style="margin-top:12px">Notes</div>
+      Thank you for your business.
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Brightline Studio LLC · billing@brightline.example</span>
+    <span>Page 1 of 1</span>
+  </div>
+</div>
+
+<div class="review">
+  <h2>Review notes for the owner</h2>
+  All names, addresses and bank numbers above are made-up sample data. Decisions already applied:
+  page size and date format come from the business profile (switch them in the toolbar);
+  a Draft has no number, so the number field shows <b>DRAFT</b> instead (no watermark);
+  amounts use the currency's own decimal places (2 for USD/EUR, 0 for JPY, 3 for BHD); logo is PNG/JPG/SVG up to 1 MB.
+  <br><br>
+  <b>Owner decisions applied (2026-12-14):</b>
+  <ol>
+    <li>Tax is calculated after the discount (1,500 − 150 = 1,350 × 20% = 270).</li>
+    <li>Amounts show the currency code: “USD 1,620.00”.</li>
+    <li>The “Amount due” box at the top right stays.</li>
+    <li>The Tax column is always shown on every line.</li>
+    <li>An invoice uses either line discounts or one invoice discount (this sample uses an invoice discount).</li>
+    <li>Only totals are rounded; line amounts are shown rounded but not stored rounded.</li>
+  </ol>
+  No open questions remain. The owner approved this layout on 2026-12-14.
+</div>
+
+<script>
+  const page = document.getElementById('page');
+  const sizeTag = document.getElementById('sizeTag');
+  const invNo = document.getElementById('invNo');
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const pad = n => String(n).padStart(2, '0');
+
+  function renderDates() {
+    const fmt = document.querySelector('input[name=df]:checked').value;
+    document.querySelectorAll('.date').forEach(el => {
+      const y = el.dataset.y, m = pad(el.dataset.m), d = pad(el.dataset.d);
+      el.textContent = fmt === 'us' ? `${m}/${d}/${y}` : fmt === 'eu' ? `${d}/${m}/${y}` : `${y}-${m}-${d}`;
+    });
+  }
+  document.querySelectorAll('input[name=size]').forEach(r => r.addEventListener('change', e => {
+    page.className = 'page ' + e.target.value;
+    sizeTag.textContent = e.target.value === 'a4' ? 'A4 · 210 × 297 mm' : 'US Letter · 8.5 × 11 in';
+  }));
+  document.querySelectorAll('input[name=status]').forEach(r => r.addEventListener('change', e => {
+    const draft = e.target.value === 'draft';
+    invNo.textContent = draft ? 'DRAFT' : 'INV-2026-0042';
+    invNo.className = draft ? 'draft-label' : '';
+    document.querySelectorAll('.refNo').forEach(el => el.textContent = draft ? 'DRAFT' : 'INV-2026-0042');
+  }));
+  document.querySelectorAll('input[name=df]').forEach(r => r.addEventListener('change', renderDates));
+  document.getElementById('color').addEventListener('input', e =>
+    document.documentElement.style.setProperty('--accent', e.target.value));
+  renderDates();
+</script>
+</body>
+</html>
