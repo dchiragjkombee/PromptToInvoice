@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -7,7 +8,7 @@ namespace PromptToInvoice.Application.Profiles;
 /// <summary>
 /// Checks an uploaded logo (PROF-05). The type is read from the content, never from the file name or the browser.
 /// </summary>
-public static class LogoFile
+public static partial class LogoFile
 {
     public const int MaxBytes = 1024 * 1024;
     private const long MaxPixels = 25_000_000;
@@ -28,24 +29,45 @@ public static class LogoFile
             return (null, TooLarge);
         }
 
-        ReadOnlySpan<byte> start = content;
-        if (start.StartsWith<byte>([0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A]))
+        if (PictureType(content) is not { } type)
         {
-            return CheckPicture(content, "image/png", PictureSize.OfPng(content));
+            return CheckSvg(content);
         }
-        if (start.StartsWith<byte>([0xFF, 0xD8, 0xFF]))
-        {
-            return CheckPicture(content, "image/jpeg", PictureSize.OfJpg(content));
-        }
-        return CheckSvg(content);
+        var error = CheckPictures([content]);
+        return error is null ? (new Logo(content, type), null) : (null, error);
     }
 
-    private static (Logo?, string?) CheckPicture(byte[] content, string contentType, (int Width, int Height)? size) => size switch
+    private static string? PictureType(ReadOnlySpan<byte> content) =>
+        content.StartsWith<byte>([0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A]) ? "image/png"
+        : content.StartsWith<byte>([0xFF, 0xD8, 0xFF]) ? "image/jpeg"
+        : null;
+
+    /// <summary>Returns the problem with these pictures, or null. The pixel limit is for all of them together.</summary>
+    private static string? CheckPictures(IEnumerable<byte[]?> pictures)
     {
-        null => (null, Damaged),
-        var (width, height) when (long)width * height > MaxPixels => (null, TooManyPixels),
-        _ => (new Logo(content, contentType), null),
-    };
+        long pixels = 0;
+        foreach (var picture in pictures)
+        {
+            var size = PictureType(picture) switch
+            {
+                "image/png" => PictureSize.OfPng(picture),
+                "image/jpeg" => PictureSize.OfJpg(picture),
+                _ => null,
+            };
+            if (size is not var (width, height))
+            {
+                return Damaged;
+            }
+
+            // Compared one by one, so the sum cannot overflow.
+            pixels += (long)width * height;
+            if (pixels > MaxPixels)
+            {
+                return TooManyPixels;
+            }
+        }
+        return null;
+    }
 
     private static (Logo?, string?) CheckSvg(byte[] content)
     {
@@ -55,11 +77,16 @@ public static class LogoFile
             return (null, WrongType);
         }
 
+        if (HasDeclarations(Encoding.UTF8.GetString(content)))
+        {
+            return (null, UnsafeSvg);
+        }
+
         XDocument svg;
         try
         {
-            // A DOCTYPE can declare entities, and attributes such as onload that only the browser would see.
-            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+            // The DOCTYPE was checked above. It is skipped here, and the file that it names is never read.
+            var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
             if (IsTooDeep(content, settings))
             {
                 return (null, UnsafeSvg);
@@ -69,8 +96,7 @@ public static class LogoFile
         }
         catch (XmlException)
         {
-            // Refused either way. This only chooses the message that helps the user.
-            return (null, Encoding.UTF8.GetString(content).Contains("<!DOCTYPE svg", StringComparison.Ordinal) ? UnsafeSvg : WrongType);
+            return (null, WrongType);
         }
 
         if (svg.Root!.Name.LocalName != "svg" || svg.Root.Name.NamespaceName != SvgRules.Svg)
@@ -78,8 +104,24 @@ public static class LogoFile
             return (null, WrongType);
         }
 
-        return SvgRules.IsSafe(svg) ? (new Logo(content, "image/svg+xml"), null) : (null, UnsafeSvg);
+        if (!SvgRules.IsSafe(svg))
+        {
+            return (null, UnsafeSvg);
+        }
+        var error = CheckPictures(SvgRules.EmbeddedPictures(svg));
+        return error is null ? (new Logo(content, "image/svg+xml"), null) : (null, error);
     }
+
+    /// <summary>
+    /// Declarations inside a DOCTYPE can add entities, and attributes such as onload that only the browser would see.
+    /// Checked as text, because .NET can need minutes to read them. A DOCTYPE that only names the SVG standard is harmless.
+    /// </summary>
+    private static bool HasDeclarations(string svg) =>
+        svg.Contains("<!DOCTYPE", StringComparison.Ordinal) && OtherDoctype().IsMatch(svg);
+
+    /// <summary>A DOCTYPE that is more than a name and the address of a standard at www.w3.org.</summary>
+    [GeneratedRegex("""<!DOCTYPE(?!\s+[^\s<>\['"]+(\s+(PUBLIC\s+("[^"]*"|'[^']*')|SYSTEM)\s+("https?://www\.w3\.org/[^"]*"|'https?://www\.w3\.org/[^']*'))?\s*>)""", RegexOptions.CultureInvariant)]
+    private static partial Regex OtherDoctype();
 
     /// <summary>
     /// Checked before the file is loaded: with very deep nesting, reading the loaded file takes minutes

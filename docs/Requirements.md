@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.7 |
+| Version | 1.8 |
 | Date | 2026-12-14 |
 | Source | `PromptToInvoice-Project-Doc.docx` (Project Overview, October 2026) and the owner's decisions (2026-12-14) |
 | Status | Approved by the owner |
@@ -86,7 +86,7 @@ The MVP has no subscription billing. All MVP users are free.
 |---|---|
 | PROF-01 | In the MVP each user has one business profile. |
 | PROF-02 | Profile fields: business name, address, email, phone, logo, tax/VAT number, bank details, default currency, default payment terms (number of days + text), timezone, PDF page size (A4 or US Letter), date format (MM/dd/yyyy, dd/MM/yyyy or yyyy-MM-dd), brand color. |
-| PROF-05 | The logo can be PNG, JPG or SVG, at most 1 MB, and is stored in the database. A PNG or JPG can have at most 25 megapixels (for example 5000 x 5000). An SVG can be nested at most 100 levels deep (limits: owner decision 2026-12-23). |
+| PROF-05 | The logo can be PNG, JPG or SVG, at most 1 MB, and is stored in the database. A PNG or JPG can have at most 25 megapixels (for example 5000 x 5000); pictures inside an SVG count together. An SVG can be nested at most 100 levels deep (limits: owner decision 2026-12-23). |
 | PROF-03 | Profile details appear automatically as the seller on every new invoice. |
 | PROF-04 | The user can edit the profile. |
 | PROF-06 | The profile is required first: after login a user without a profile can open no other page until it is saved (owner decision 2026-12-23). Logging out and the account email links still work. |

@@ -63,6 +63,29 @@ internal static partial class SvgRules
         !svg.DescendantNodes().OfType<XProcessingInstruction>().Any()
         && svg.Descendants().All(IsSafe);
 
+    /// <summary>The PNG and JPG pictures inside the file, with null for one that cannot be read.</summary>
+    public static IEnumerable<byte[]?> EmbeddedPictures(XDocument svg) =>
+        svg.Descendants()
+            .SelectMany(e => e.Attributes().Select(a => a.Value).Concat(e.Name.LocalName == "style" ? [e.Value] : []))
+            .SelectMany(text => PictureData().Matches(text))
+            .Select(m => Decode(m.Value));
+
+    private static byte[]? Decode(string dataUri)
+    {
+        var comma = dataUri.IndexOf(',');
+        if (comma < 0 || !dataUri.AsSpan(0, comma).TrimEnd().EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        // Browsers accept line breaks, %-codes and a missing "=" at the end.
+        var base64 = string.Concat(Uri.UnescapeDataString(dataUri[(comma + 1)..]).Where(c => !char.IsWhiteSpace(c))).TrimEnd('=');
+        var bytes = new byte[base64.Length];
+        return Convert.TryFromBase64String(base64.PadRight((base64.Length + 3) / 4 * 4, '='), bytes, out var length)
+            ? bytes[..length]
+            : null;
+    }
+
     private static bool IsSafe(XElement element)
     {
         if (element.Name.NamespaceName != Svg)
@@ -110,12 +133,12 @@ internal static partial class SvgRules
         !css.Contains('\\')
         && !css.Contains("@import", StringComparison.OrdinalIgnoreCase)
         && !LoadingFunction().IsMatch(css)
-        && UrlFunction().Matches(css).All(m => IsInternal(m.Groups[1].Value));
+        && UrlFunction().Matches(css).All(m => IsInternal(css.AsSpan(m.Index + m.Length)));
 
     /// <summary>A reference inside the same file, or an embedded picture.</summary>
-    private static bool IsInternal(string reference)
+    private static bool IsInternal(ReadOnlySpan<char> reference)
     {
-        var value = reference.Trim();
+        var value = reference.TrimStart();
         return value.StartsWith('#')
                || value.StartsWith("data:image/png", StringComparison.OrdinalIgnoreCase)
                || value.StartsWith("data:image/jpeg", StringComparison.OrdinalIgnoreCase);
@@ -124,8 +147,15 @@ internal static partial class SvgRules
     private static HashSet<string> Words(string text) =>
         text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
 
-    [GeneratedRegex(@"url\(\s*['""]?([^)]*)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// Finds every "url(", also in comments and strings. Skipping to the closing bracket instead
+    /// would let a harmless one in a comment hide the real one after it.
+    /// </summary>
+    [GeneratedRegex(@"url\(\s*['""]?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UrlFunction();
+
+    [GeneratedRegex(@"data:image/(png|jpeg)[^'""()]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PictureData();
 
     /// <summary>CSS functions that load a file from a plain string, without url().</summary>
     [GeneratedRegex(@"\b(image-set|image|src)\(", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
