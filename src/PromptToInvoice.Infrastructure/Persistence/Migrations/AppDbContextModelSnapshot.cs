@@ -335,7 +335,8 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS_SC");
 
                     b.Property<string>("TaxId")
                         .HasMaxLength(50)
@@ -381,7 +382,8 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("BuyerName")
                         .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS_SC");
 
                     b.Property<string>("BuyerTaxId")
                         .HasMaxLength(50)

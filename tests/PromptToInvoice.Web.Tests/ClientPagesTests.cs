@@ -59,6 +59,20 @@ public sealed class ClientPagesTests(WebAppFixture app)
         await AddAsync(bob, new() { ["Name"] = "Acme" });
     }
 
+    /// <summary>The database's default rules ignore emoji and some scripts, so these counted as the same name.</summary>
+    [Theory]
+    [InlineData("Alpha 😀", "Alpha")]
+    [InlineData("😀", "🎉")]
+    [InlineData("ខ្មែរ", "ភាសា")]
+    [InlineData("રામ", "શ્યામ")]
+    public async Task Different_names_in_any_script_are_accepted(string first, string second)
+    {
+        var browser = await app.LogInAsync();
+
+        await AddAsync(browser, new() { ["Name"] = first });
+        await AddAsync(browser, new() { ["Name"] = second });
+    }
+
     [Fact]
     public async Task Another_users_client_cannot_be_opened_changed_or_deleted()
     {
@@ -83,6 +97,18 @@ public sealed class ClientPagesTests(WebAppFixture app)
         Assert.Equal(HttpStatusCode.Redirect, (await browser.PostAsync(DeleteUrl(url), [])).Status);
 
         Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync(url)).Status);
+    }
+
+    [Fact]
+    public async Task Deleting_a_client_several_times_at_once_gives_no_error()
+    {
+        var browser = await app.LogInAsync();
+        var url = await AddAsync(browser, new() { ["Name"] = "Acme" });
+
+        var replies = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => browser.PostAsync(DeleteUrl(url), [], formUrl: "/Clients/Create")));
+
+        Assert.Single(replies, r => r.Status == HttpStatusCode.Redirect);
+        Assert.All(replies, r => Assert.Contains(r.Status, new[] { HttpStatusCode.Redirect, HttpStatusCode.NotFound }));
     }
 
     [Theory]

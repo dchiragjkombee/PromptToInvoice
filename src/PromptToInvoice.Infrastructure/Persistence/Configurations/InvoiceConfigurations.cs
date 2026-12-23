@@ -39,7 +39,8 @@ internal sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         b.Property(x => x.SellerPhone).HasMaxLength(50);
         b.Property(x => x.SellerTaxNumber).HasMaxLength(50);
         b.Property(x => x.SellerBankDetails).HasMaxLength(1000);
-        b.Property(x => x.BuyerName).HasMaxLength(200);
+        // Same collation as Clients.Name: usp_Invoice_Search returns one or the other in one column.
+        b.Property(x => x.BuyerName).HasMaxLength(200).UseCollation(ClientConfiguration.NameCollation);
         b.Property(x => x.BuyerEmail).HasMaxLength(256);
         b.Property(x => x.BuyerAddress).HasMaxLength(500);
         b.Property(x => x.BuyerTaxId).HasMaxLength(50);

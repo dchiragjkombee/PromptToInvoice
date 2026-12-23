@@ -89,7 +89,7 @@ erDiagram
 |---|---|---|---|
 | Id | int identity | no | PK |
 | UserId | nvarchar(450) | no | FK → AspNetUsers |
-| Name | nvarchar(200) | no | |
+| Name | nvarchar(200) | no | Collation `Latin1_General_100_CI_AS_SC` (CLI-06); `Invoices.BuyerName` has the same one |
 | Email | nvarchar(256) | yes | Needed to email an invoice |
 | Address | nvarchar(500) | yes | One multi-line text field |
 | TaxId | nvarchar(50) | yes | |

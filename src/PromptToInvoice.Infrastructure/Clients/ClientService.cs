@@ -35,13 +35,27 @@ public sealed class ClientService(AppDbContext db, TimeProvider clock) : IClient
 
         apply(client);
         client.UpdatedAt = now;
+
+        // Asked first, because a refused save writes the user's id and the client's name to the log.
+        if (await db.Clients.AnyAsync(c => c.Id != client.Id && c.Name == client.Name, cancellationToken))
+        {
+            db.ChangeTracker.Clear();
+            return (SaveClientResult.DuplicateName, 0);
+        }
+
         try
         {
             await db.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another request deleted the client after it was loaded here.
+            db.ChangeTracker.Clear();
+            return (SaveClientResult.NotFound, 0);
+        }
         catch (DbUpdateException ex) when (ex.IsDuplicate())
         {
-            // The unique index decides, so two requests at the same moment cannot both add the name (CLI-06).
+            // Two requests at the same moment can both pass the check above. The unique index stops the second (CLI-06).
             db.ChangeTracker.Clear();
             return (SaveClientResult.DuplicateName, 0);
         }
@@ -60,6 +74,12 @@ public sealed class ClientService(AppDbContext db, TimeProvider clock) : IClient
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another request, such as a second click, deleted the client after it was loaded here.
+            db.ChangeTracker.Clear();
+            return DeleteClientResult.NotFound;
         }
         catch (DbUpdateException ex) when (ex.IsForeignKey())
         {

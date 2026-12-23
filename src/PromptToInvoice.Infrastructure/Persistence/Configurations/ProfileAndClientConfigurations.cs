@@ -47,6 +47,12 @@ internal sealed class BusinessProfileConfiguration : IEntityTypeConfiguration<Bu
 
 internal sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
 {
+    /// <summary>
+    /// Ignores upper and lower case (CLI-06). SQL Server's default also ignores emoji and some scripts,
+    /// so different names would count as the same.
+    /// </summary>
+    public const string NameCollation = "Latin1_General_100_CI_AS_SC";
+
     public void Configure(EntityTypeBuilder<Client> b)
     {
         b.ToTable("Clients");
@@ -55,7 +61,7 @@ internal sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
         b.Property(x => x.UserId).HasMaxLength(450).IsRequired();
         b.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.NoAction);
 
-        b.Property(x => x.Name).HasMaxLength(200).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(200).UseCollation(NameCollation).IsRequired();
         b.Property(x => x.Email).HasMaxLength(256);
         b.Property(x => x.Address).HasMaxLength(500);
         b.Property(x => x.TaxId).HasMaxLength(50);

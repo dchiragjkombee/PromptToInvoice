@@ -46,4 +46,28 @@ public sealed class MigrationTests : IAsyncLifetime
 
         Assert.Equal(1, await _db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM InvoiceLineItems").SingleAsync());
     }
+
+    [Fact]
+    public async Task ClientNameCollation_keeps_the_clients_and_the_unique_index_and_can_be_undone()
+    {
+        const string clients = "SELECT Name AS [Value] FROM Clients";
+        const string uniqueIndex = "SELECT CAST(is_unique AS int) AS [Value] FROM sys.indexes WHERE name = 'IX_Clients_UserId_Name'";
+        var migrator = _db.GetService<IMigrator>();
+        await migrator.MigrateAsync("UniqueClientName");
+        await _db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO AspNetUsers (Id, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount)
+            VALUES ('alice', 1, 0, 0, 1, 0);
+            INSERT INTO Clients (UserId, Name, CreatedAt, UpdatedAt) VALUES ('alice', N'રામ 😀', GETUTCDATE(), GETUTCDATE());
+            """);
+
+        await migrator.MigrateAsync("ClientNameCollation");
+
+        Assert.Equal(["રામ 😀"], await _db.Database.SqlQueryRaw<string>(clients).ToListAsync());
+        Assert.Equal([1], await _db.Database.SqlQueryRaw<int>(uniqueIndex).ToListAsync());
+
+        await migrator.MigrateAsync("UniqueClientName");
+
+        Assert.Equal(["રામ 😀"], await _db.Database.SqlQueryRaw<string>(clients).ToListAsync());
+        Assert.Equal([1], await _db.Database.SqlQueryRaw<int>(uniqueIndex).ToListAsync());
+    }
 }
