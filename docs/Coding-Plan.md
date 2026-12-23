@@ -84,7 +84,7 @@ Deployment to Azure is **not** part of this plan; domain and Azure subscription 
 |---|---|
 | 1 Foundation | Approved by the owner 2026-12-14 |
 | 2 Accounts | Built 2026-12-14 — MVC AccountController (owner's choice), MailKit SMTP; login security fixes 2026-12-15 (lockout, no account disclosure); code review 2026-12-15: 10 findings fixed (password chosen at verification, background email queue, `App:BaseUrl` for email links, encrypted SMTP required, stricter tenant isolation); security review 2026-12-15: no new findings, one older account disclosure at login fixed; password change (AUTH-07) added 2026-12-23; email checked with a local test mail server (smtp4dev), real email not yet checked; approved by the owner 2026-12-23 |
-| 3 Profile and clients | Built 2026-12-23 on branch `phase-3-profile-and-clients`; 118 tests pass, checked in the browser; code and security review not done yet; waiting for owner review |
+| 3 Profile and clients | Built 2026-12-23 on branch `phase-3-profile-and-clients`; checked in the browser; two code and security reviews 2026-12-23: 10 findings fixed (logo checks, client name collation, simultaneous edits and deletes, client name in the log), the last 3 fixes not reviewed in a separate session; 177 tests pass; not yet checked with real company logos, on Linux or on Azure SQL; approved by the owner 2026-12-23 |
 | 4–8 | Not started |
 
 ## 5. What the owner sees after each phase
