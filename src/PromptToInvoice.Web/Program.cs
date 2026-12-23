@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using PromptToInvoice.Application.Abstractions;
 using PromptToInvoice.Infrastructure;
@@ -37,6 +38,9 @@ try
         options.LogoutPath = "/Account/Logout";
         options.AccessDeniedPath = "/Account/Login";
     });
+
+    // A changed password logs out the user's other devices. They notice at this interval (Identity's default: 30 minutes).
+    builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
 
     // Every page needs a signed-in user unless it is marked [AllowAnonymous].
     builder.Services.AddAuthorizationBuilder()

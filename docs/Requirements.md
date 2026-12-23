@@ -78,6 +78,7 @@ The MVP has no subscription billing. All MVP users are free.
 | AUTH-04 | The user can reset their password by email. |
 | AUTH-05 | Each user can see and change only their own data (tenant isolation). |
 | AUTH-06 | Password rules follow ASP.NET Core Identity defaults: at least 6 characters, with an uppercase letter, a lowercase letter, a digit and a special character. |
+| AUTH-07 | A logged-in user can change their password by entering the current password and a new one (added by the owner 2026-12-15). Their other devices are then logged out. |
 
 ### 5.2 Business profile (PROF)
 

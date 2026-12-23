@@ -23,7 +23,7 @@
 | Item | Found | Needed action |
 |---|---|---|
 | .NET 10 SDK | 10.0.401 installed (8.0 and 11.0 SDKs are also installed) | A `global.json` pins the solution to the .NET 10 SDK so the 11.0 SDK is not picked by mistake |
-| SQL Server | Default instance `MSSQLSERVER` is running; LocalDB `MSSQLLocalDB` also exists | Development uses **LocalDB** (owner decision) |
+| SQL Server | Default instance `MSSQLSERVER` is running; LocalDB `MSSQLLocalDB` also exists | Development on the owner's machine uses the default instance (owner decision, changed from LocalDB on 2026-12-15), set as `ConnectionStrings:Default` in user-secrets; `appsettings.json` and the tests use LocalDB |
 | EF Core tools (`dotnet-ef`) | Not installed | Installed as a **local tool** inside the repo (`dotnet-tools.json` at the repo root), not globally |
 | Git | Not installed at first | Installed with winget: Git 2.56.1 |
 
@@ -66,7 +66,7 @@ PromptToInvoice/
 | # | Phase | What is built | Requirements | Done when |
 |---|---|---|---|---|
 | 1 | Foundation | Solution and projects as in section 3, `global.json`, packages, Serilog, DbContext with all tables from Database-Design.md, first migration, Currencies seed, the 5 stored procedures, empty MVC layout (Bootstrap) | NFR-01, NFR-06, Database-Design.md | Database is created from migrations; app starts and shows an empty home page over HTTPS |
-| 2 | Accounts | ASP.NET Core Identity: sign-up, email verification, login/logout, password reset; tenant query filters; SMTP email sender | AUTH-01..06, AUTH-05, NFR-02, NFR-09 | A user can sign up, verify, log in and reset password; one user cannot see another's data (tested) |
+| 2 | Accounts | ASP.NET Core Identity: sign-up, email verification, login/logout, password reset, password change; tenant query filters; SMTP email sender | AUTH-01..07, NFR-02, NFR-09 | A user can sign up, verify, log in, and reset and change their password; one user cannot see another's data (tested) |
 | 3 | Profile and clients | Business profile page (incl. logo upload, timezone, page size, date format, color, payment terms); client list, add, edit, view; client delete blocked when it has invoices | PROF-01..05, CLI-01..03, CLI-05 | Profile and clients can be managed; rules are tested |
 | 4 | Invoices (manual) | Blank-form invoice create/edit, line items, discount rules, tax, calculation and rounding in Domain, statuses, Draft soft delete, numbering on Sent, mark Sent/Paid/Cancelled, overdue background job, search and filter | INV-01..14, TAX-01..04, CUR-01..05 | Full invoice lifecycle works without AI; calculation, rounding, numbering and status rules have unit tests |
 | 5 | PDF and email | QuestPDF document matching the approved mockup (A4/Letter, date format, color, logo, DRAFT label); download; send by email with PDF attached → Sent | OUT-01..07, TPL-01..02, INV-07 | PDF matches the mockup; email sends through the configured SMTP server |
@@ -83,7 +83,7 @@ Deployment to Azure is **not** part of this plan; domain and Azure subscription 
 | Phase | Status |
 |---|---|
 | 1 Foundation | Approved by the owner 2026-12-14 |
-| 2 Accounts | Built 2026-12-14 — MVC AccountController (owner's choice), MailKit SMTP; login security fixes 2026-12-15 (lockout, no account disclosure); code review 2026-12-15: 10 findings fixed (password chosen at verification, background email queue, `App:BaseUrl` for email links, encrypted SMTP required, stricter tenant isolation); security review 2026-12-15: no new findings, one older account disclosure at login fixed; real email not yet checked; waiting for owner review |
+| 2 Accounts | Built 2026-12-14 — MVC AccountController (owner's choice), MailKit SMTP; login security fixes 2026-12-15 (lockout, no account disclosure); code review 2026-12-15: 10 findings fixed (password chosen at verification, background email queue, `App:BaseUrl` for email links, encrypted SMTP required, stricter tenant isolation); security review 2026-12-15: no new findings, one older account disclosure at login fixed; password change (AUTH-07) added 2026-12-23; email checked with a local test mail server (smtp4dev), real email not yet checked; approved by the owner 2026-12-23 |
 | 3–8 | Not started |
 
 ## 5. What the owner sees after each phase
@@ -100,7 +100,7 @@ Deployment to Azure is **not** part of this plan; domain and Azure subscription 
 | Question | Answer |
 |---|---|
 | Install Git and use a new GitHub repository? | Yes |
-| SQL Server for development | LocalDB (`(localdb)\MSSQLLocalDB`) |
+| SQL Server for development | LocalDB (`(localdb)\MSSQLLocalDB`); changed on 2026-12-15 to the default instance, set in user-secrets |
 | Is this coding plan approved? | **Yes — approved** |
 | Who installs Git? | Claude, with winget |
 | GitHub repository | New **public** repository, created by the owner on github.com; the owner gives the URL |

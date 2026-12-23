@@ -1,8 +1,12 @@
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using PromptToInvoice.Application.Abstractions;
 
 namespace PromptToInvoice.Web.Tests;
@@ -239,7 +243,114 @@ public sealed partial class AccountSecurityTests(WebAppFixture app) : IClassFixt
         Assert.True((await LoginAsync(client, email, NewPassword)).LoggedIn);
     }
 
+    // ---------- Changing the password (AUTH-07) ----------
+
+    [Fact]
+    public async Task Changing_the_password_replaces_the_old_one_and_keeps_the_user_logged_in()
+    {
+        var (email, client) = await LoggedInAsync(app);
+
+        Assert.True((await ChangePasswordAsync(client, email, WebAppFixture.Password)).LoggedIn); // redirected: accepted
+
+        Assert.True(await IsLoggedInAsync(client));
+        Assert.True(await HasPasswordAsync(email, NewPassword));
+        Assert.False(await HasPasswordAsync(email, WebAppFixture.Password));
+    }
+
+    [Fact]
+    public async Task The_change_password_page_needs_a_login()
+    {
+        using var response = await app.CreateClient(Https).GetAsync(ChangePasswordUrl);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.StartsWith("/Account/Login", response.Headers.Location!.PathAndQuery);
+    }
+
+    [Fact]
+    public async Task A_wrong_current_password_does_not_change_the_password()
+    {
+        var (email, client) = await LoggedInAsync(app);
+
+        var page = await ChangePasswordAsync(client, email, WrongPassword);
+
+        Assert.Contains("current password is not correct", page.Text);
+        Assert.True(await HasPasswordAsync(email, WebAppFixture.Password));
+    }
+
+    [Fact]
+    public async Task A_weak_new_password_is_refused()
+    {
+        var (email, client) = await LoggedInAsync(app);
+
+        await ChangePasswordAsync(client, email, WebAppFixture.Password, "weakpassword");
+
+        Assert.True(await HasPasswordAsync(email, WebAppFixture.Password));
+    }
+
+    [Fact]
+    public async Task Five_wrong_current_passwords_pause_changing_the_password()
+    {
+        // Someone at an unlocked computer must not be able to keep guessing here.
+        var (email, client) = await LoggedInAsync(app);
+        for (var i = 0; i < 5; i++)
+        {
+            await ChangePasswordAsync(client, email, WrongPassword);
+        }
+
+        await ChangePasswordAsync(client, email, WebAppFixture.Password);
+
+        Assert.True(await HasPasswordAsync(email, WebAppFixture.Password));
+    }
+
+    [Fact]
+    public async Task Changing_the_password_logs_out_other_devices()
+    {
+        // Checks the login on every request, so the test does not have to wait for the real interval.
+        await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero)));
+        var (email, client) = await LoggedInAsync(host);
+        var otherDevice = host.CreateClient(Https);
+        await LoginAsync(otherDevice, email, WebAppFixture.Password);
+        Assert.True(await IsLoggedInAsync(otherDevice));
+
+        await ChangePasswordAsync(client, email, WebAppFixture.Password);
+
+        Assert.False(await IsLoggedInAsync(otherDevice));
+        Assert.True(await IsLoggedInAsync(client));
+    }
+
+    [Fact]
+    public void Other_devices_are_logged_out_within_a_minute()
+    {
+        var options = app.Services.GetRequiredService<IOptions<SecurityStampValidatorOptions>>().Value;
+
+        Assert.True(options.ValidationInterval <= TimeSpan.FromMinutes(1));
+    }
+
     // ---------- Helpers ----------
+
+    private const string ChangePasswordUrl = "/AccountSettings/ChangePassword";
+
+    private async Task<(string Email, HttpClient Client)> LoggedInAsync(WebApplicationFactory<Program> host)
+    {
+        var email = await app.CreateAccountAsync();
+        var client = host.CreateClient(Https);
+        Assert.True((await LoginAsync(client, email, WebAppFixture.Password)).LoggedIn);
+        return (email, client);
+    }
+
+    /// <summary>Opens a page that needs a login: OK when logged in, a redirect when not.</summary>
+    private static async Task<bool> IsLoggedInAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync(ChangePasswordUrl);
+        return response.StatusCode == HttpStatusCode.OK;
+    }
+
+    private static Task<Page> ChangePasswordAsync(HttpClient client, string email, string current, string password = NewPassword) =>
+        PostAsync(client, ChangePasswordUrl, email, new()
+        {
+            ["CurrentPassword"] = current, ["Password"] = password, ["ConfirmPassword"] = password,
+        });
 
     private static WebApplicationFactoryClientOptions Https =>
         new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false };

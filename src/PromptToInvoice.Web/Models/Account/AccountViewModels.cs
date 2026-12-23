@@ -68,5 +68,18 @@ public sealed class ResetPasswordViewModel
     public string Code { get; set; } = string.Empty;
 }
 
+public sealed class ChangePasswordViewModel
+{
+    [Required, DataType(DataType.Password), Display(Name = "Current password")]
+    public string CurrentPassword { get; set; } = string.Empty;
+
+    [Required, DataType(DataType.Password), StringLength(100, MinimumLength = 6), Display(Name = "New password")]
+    public string Password { get; set; } = string.Empty;
+
+    [Required, DataType(DataType.Password), Display(Name = "Confirm new password")]
+    [Compare(nameof(Password), ErrorMessage = "The passwords do not match.")]
+    public string ConfirmPassword { get; set; } = string.Empty;
+}
+
 /// <summary>A simple message page (e.g. "check your email").</summary>
 public sealed record AccountMessageViewModel(string Title, string Message, bool ShowLoginLink = false);
