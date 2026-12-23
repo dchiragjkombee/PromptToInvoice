@@ -1,0 +1,57 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model PromptToInvoice.Web.Models.Clients.ClientViewModel
+@{
+    var id = (int?)ViewData["ClientId"];
+    ViewData["Title"] = id is null ? "Add client" : "Edit client";
+    var currencies = (List<SelectListItem>)ViewData["Currencies"]!;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <h1 class="h3 mb-3">@ViewData["Title"]</h1>
+        <form asp-action="@(id is null ? "Create" : "Edit")" asp-route-id="@id" method="post" class="row g-3" novalidate>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="col-md-6">
+                <label asp-for="Name" class="form-label"></label>
+                <input asp-for="Name" class="form-control" />
+                <span asp-validation-for="Name" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email" class="form-control" />
+                <div class="form-text">Needed to send invoices by email.</div>
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+            <div class="col-12">
+                <label asp-for="Address" class="form-label"></label>
+                <textarea asp-for="Address" class="form-control" rows="3"></textarea>
+                <span asp-validation-for="Address" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="TaxId" class="form-label"></label>
+                <input asp-for="TaxId" class="form-control" />
+                <span asp-validation-for="TaxId" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Currency" class="form-label"></label>
+                <select asp-for="Currency" asp-items="currencies" class="form-select"><option value="">Use my default currency</option></select>
+                <span asp-validation-for="Currency" class="text-danger small"></span>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">Save client</button>
+                @if (id is null)
+                {
+                    <a class="btn btn-link" asp-action="Index">Cancel</a>
+                }
+                else
+                {
+                    <a class="btn btn-link" asp-action="Details" asp-route-id="@id">Cancel</a>
+                }
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

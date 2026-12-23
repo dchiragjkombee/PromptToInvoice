@@ -1,0 +1,16 @@
+@model PromptToInvoice.Domain.Clients.Client
+@{
+    ViewData["Title"] = "Delete client";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <h1 class="h3 mb-3">Delete client</h1>
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+        <p>Delete <strong class="text-break">@Model.Name</strong>? This cannot be undone.</p>
+        <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+            <button type="submit" class="btn btn-danger">Delete client</button>
+            <a class="btn btn-link" asp-action="Details" asp-route-id="@Model.Id">Cancel</a>
+        </form>
+    </div>
+</div>

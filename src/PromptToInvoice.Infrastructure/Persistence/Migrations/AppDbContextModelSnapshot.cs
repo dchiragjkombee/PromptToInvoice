@@ -354,7 +354,8 @@ namespace PromptToInvoice.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Currency");
 
-                    b.HasIndex("UserId", "Name");
+                    b.HasIndex("UserId", "Name")
+                        .IsUnique();
 
                     b.ToTable("Clients", (string)null);
                 });

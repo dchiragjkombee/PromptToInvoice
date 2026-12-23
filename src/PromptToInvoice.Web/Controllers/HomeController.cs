@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PromptToInvoice.Web.Infrastructure;
 using PromptToInvoice.Web.Models;
 
 namespace PromptToInvoice.Web.Controllers;
@@ -13,6 +14,7 @@ public class HomeController : Controller
         return View();
     }
 
+    [AllowWithoutProfile]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error()
     {

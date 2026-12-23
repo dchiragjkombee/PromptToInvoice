@@ -1,0 +1,27 @@
+@model PromptToInvoice.Domain.Clients.Client
+@{
+    ViewData["Title"] = Model.Name;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <p class="small mb-2"><a asp-action="Index">Back to clients</a></p>
+        <h1 class="h3 mb-3 text-break">@Model.Name</h1>
+        @if (TempData["Message"] is string message)
+        {
+            <div class="alert alert-success" role="status">@message</div>
+        }
+        <dl class="row">
+            <dt class="col-sm-3">Email</dt>
+            <dd class="col-sm-9 text-break">@(Model.Email ?? "–")</dd>
+            <dt class="col-sm-3">Address</dt>
+            <dd class="col-sm-9 text-break" style="white-space: pre-line">@(Model.Address ?? "–")</dd>
+            <dt class="col-sm-3">Tax ID</dt>
+            <dd class="col-sm-9 text-break">@(Model.TaxId ?? "–")</dd>
+            <dt class="col-sm-3">Currency</dt>
+            <dd class="col-sm-9">@(Model.Currency ?? "My default currency")</dd>
+        </dl>
+        <a class="btn btn-primary" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+        <a class="btn btn-outline-danger" asp-action="Delete" asp-route-id="@Model.Id">Delete</a>
+    </div>
+</div>

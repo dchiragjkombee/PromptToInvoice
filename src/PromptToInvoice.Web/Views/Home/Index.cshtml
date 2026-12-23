@@ -8,7 +8,9 @@
     @if (User.Identity?.IsAuthenticated == true)
     {
         <p>You are logged in as <strong>@User.Identity.Name</strong>.</p>
-        <p class="small text-muted">Business profile, clients and invoices come in the next phases.</p>
+        <a class="btn btn-primary me-2" asp-controller="Clients" asp-action="Index">Clients</a>
+        <a class="btn btn-outline-secondary" asp-controller="Profile" asp-action="Index">Business profile</a>
+        <p class="small text-muted mt-3">Invoices come in the next phase.</p>
     }
     else
     {

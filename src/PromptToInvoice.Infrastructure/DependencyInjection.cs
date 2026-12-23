@@ -2,9 +2,14 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using PromptToInvoice.Application.Abstractions;
+using PromptToInvoice.Application.Clients;
+using PromptToInvoice.Application.Profiles;
+using PromptToInvoice.Infrastructure.Clients;
 using PromptToInvoice.Infrastructure.Email;
 using PromptToInvoice.Infrastructure.Persistence;
+using PromptToInvoice.Infrastructure.Profiles;
 
 namespace PromptToInvoice.Infrastructure;
 
@@ -37,6 +42,11 @@ public static class DependencyInjection
         services.AddSingleton<EmailQueue>();
         services.AddSingleton<IEmailQueue>(sp => sp.GetRequiredService<EmailQueue>());
         services.AddHostedService(sp => sp.GetRequiredService<EmailQueue>());
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<ICurrencyService, CurrencyService>();
+        services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<IClientService, ClientService>();
 
         return services;
     }

@@ -1,0 +1,143 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using PromptToInvoice.Domain.Shared
+@model PromptToInvoice.Web.Models.Profile.ProfileViewModel
+@{
+    ViewData["Title"] = "Business profile";
+    var isNew = ViewData["IsNew"] is true;
+    var currencies = (List<SelectListItem>)ViewData["Currencies"]!;
+    var timeZones = (List<SelectListItem>)ViewData["TimeZones"]!;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <h1 class="h3 mb-3">Business profile</h1>
+        @if (isNew)
+        {
+            <div class="alert alert-info" role="status">Please complete your business profile first. It appears as the seller on your invoices.</div>
+        }
+        @if (TempData["Saved"] is true)
+        {
+            <div class="alert alert-success" role="status">Your business profile has been saved.</div>
+        }
+        <form asp-action="Index" method="post" enctype="multipart/form-data" class="row g-3" novalidate>
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+            <h2 class="h5 mb-0">Business details</h2>
+            <div class="col-md-6">
+                <label asp-for="Name" class="form-label"></label>
+                <input asp-for="Name" class="form-control" />
+                <span asp-validation-for="Name" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email" class="form-control" />
+                <span asp-validation-for="Email" class="text-danger small"></span>
+            </div>
+            <div class="col-12">
+                <label asp-for="Address" class="form-label"></label>
+                <textarea asp-for="Address" class="form-control" rows="3"></textarea>
+                <span asp-validation-for="Address" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="Phone" class="form-label"></label>
+                <input asp-for="Phone" class="form-control" />
+                <span asp-validation-for="Phone" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="TaxNumber" class="form-label"></label>
+                <input asp-for="TaxNumber" class="form-control" />
+                <span asp-validation-for="TaxNumber" class="text-danger small"></span>
+            </div>
+            <div class="col-12">
+                <label asp-for="BankDetails" class="form-label"></label>
+                <textarea asp-for="BankDetails" class="form-control" rows="3"></textarea>
+                <div class="form-text">Printed on the invoice, for example IBAN and BIC.</div>
+                <span asp-validation-for="BankDetails" class="text-danger small"></span>
+            </div>
+
+            <h2 class="h5 mb-0 mt-4">Invoice defaults</h2>
+            <div class="col-md-6">
+                <label asp-for="DefaultCurrency" class="form-label"></label>
+                <select asp-for="DefaultCurrency" asp-items="currencies" class="form-select"></select>
+                <span asp-validation-for="DefaultCurrency" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="DefaultPaymentTermsDays" class="form-label"></label>
+                <input asp-for="DefaultPaymentTermsDays" class="form-control" />
+                <div class="form-text">Due date = issue date + this many days.</div>
+                <span asp-validation-for="DefaultPaymentTermsDays" class="text-danger small"></span>
+            </div>
+            <div class="col-12">
+                <label asp-for="DefaultTermsText" class="form-label"></label>
+                <textarea asp-for="DefaultTermsText" class="form-control" rows="3"></textarea>
+                <div class="form-text">For example: Payment due within 30 days of the issue date.</div>
+                <span asp-validation-for="DefaultTermsText" class="text-danger small"></span>
+            </div>
+            <div class="col-md-6">
+                <label asp-for="TimeZoneId" class="form-label"></label>
+                <select asp-for="TimeZoneId" asp-items="timeZones" class="form-select"><option value="">Choose a timezone</option></select>
+                <span asp-validation-for="TimeZoneId" class="text-danger small"></span>
+            </div>
+
+            <h2 class="h5 mb-0 mt-4">Invoice look</h2>
+            <div class="col-md-4">
+                <label asp-for="PageSize" class="form-label"></label>
+                <select asp-for="PageSize" class="form-select">
+                    <option value="@((int)PageSize.A4)" selected="@(Model.PageSize == PageSize.A4)">A4</option>
+                    <option value="@((int)PageSize.UsLetter)" selected="@(Model.PageSize == PageSize.UsLetter)">US Letter</option>
+                </select>
+                <span asp-validation-for="PageSize" class="text-danger small"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="DateFormat" class="form-label"></label>
+                <select asp-for="DateFormat" class="form-select">
+                    <option value="@((int)DateFormat.MonthDayYear)" selected="@(Model.DateFormat == DateFormat.MonthDayYear)">MM/dd/yyyy</option>
+                    <option value="@((int)DateFormat.DayMonthYear)" selected="@(Model.DateFormat == DateFormat.DayMonthYear)">dd/MM/yyyy</option>
+                    <option value="@((int)DateFormat.Iso)" selected="@(Model.DateFormat == DateFormat.Iso)">yyyy-MM-dd</option>
+                </select>
+                <span asp-validation-for="DateFormat" class="text-danger small"></span>
+            </div>
+            <div class="col-md-4">
+                <label asp-for="AccentColor" class="form-label"></label>
+                <input asp-for="AccentColor" type="color" class="form-control form-control-color w-100" />
+                <span asp-validation-for="AccentColor" class="text-danger small"></span>
+            </div>
+            <div class="col-12">
+                <label asp-for="LogoFile" class="form-label"></label>
+                @if (ViewData["HasLogo"] is true)
+                {
+                    <div class="mb-2">
+                        <img src="@Url.Action("Logo", "Profile")" alt="Current logo" class="border rounded p-2 bg-white" style="max-width: 240px; max-height: 112px" />
+                    </div>
+                    <div class="form-check mb-2">
+                        <input asp-for="RemoveLogo" class="form-check-input" />
+                        <label asp-for="RemoveLogo" class="form-check-label"></label>
+                    </div>
+                }
+                <input asp-for="LogoFile" type="file" class="form-control" accept=".png,.jpg,.jpeg,.svg" />
+                <div class="form-text">PNG, JPG or SVG, at most 1 MB.</div>
+                <span asp-validation-for="LogoFile" class="text-danger small"></span>
+            </div>
+
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">Save profile</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // PROF-07: a new profile starts with the browser's timezone.
+        $(function () {
+            var list = $("#TimeZoneId");
+            var zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            if (list.val() || !zone) { return; }
+            if (!list.find("option").filter(function () { return this.value === zone; }).length) {
+                list.append(new Option(zone.replace(/_/g, " "), zone));
+            }
+            list.val(zone);
+        });
+    </script>
+}

@@ -67,7 +67,7 @@ PromptToInvoice/
 |---|---|---|---|---|
 | 1 | Foundation | Solution and projects as in section 3, `global.json`, packages, Serilog, DbContext with all tables from Database-Design.md, first migration, Currencies seed, the 5 stored procedures, empty MVC layout (Bootstrap) | NFR-01, NFR-06, Database-Design.md | Database is created from migrations; app starts and shows an empty home page over HTTPS |
 | 2 | Accounts | ASP.NET Core Identity: sign-up, email verification, login/logout, password reset, password change; tenant query filters; SMTP email sender | AUTH-01..07, NFR-02, NFR-09 | A user can sign up, verify, log in, and reset and change their password; one user cannot see another's data (tested) |
-| 3 | Profile and clients | Business profile page (incl. logo upload, timezone, page size, date format, color, payment terms); client list, add, edit, view; client delete blocked when it has invoices | PROF-01..05, CLI-01..03, CLI-05 | Profile and clients can be managed; rules are tested |
+| 3 | Profile and clients | Business profile page (incl. logo upload, timezone, page size, date format, color, payment terms); client list, add, edit, view; client delete blocked when it has invoices | PROF-01..07, CLI-01..03, CLI-05..06 | Profile and clients can be managed; rules are tested |
 | 4 | Invoices (manual) | Blank-form invoice create/edit, line items, discount rules, tax, calculation and rounding in Domain, statuses, Draft soft delete, numbering on Sent, mark Sent/Paid/Cancelled, overdue background job, search and filter | INV-01..14, TAX-01..04, CUR-01..05 | Full invoice lifecycle works without AI; calculation, rounding, numbering and status rules have unit tests |
 | 5 | PDF and email | QuestPDF document matching the approved mockup (A4/Letter, date format, color, logo, DRAFT label); download; send by email with PDF attached → Sent | OUT-01..07, TPL-01..02, INV-07 | PDF matches the mockup; email sends through the configured SMTP server |
 | 6 | AI generation | Claude Sonnet 5.5 via Microsoft.Extensions.AI; prompt page; structured extraction; follow-up questions; new-client confirmation; currency order; daily limit (10, user's timezone); AI history saved | AI-01..12, CLI-04, CUR-03 | A prompt produces a correct Draft; limit and history work; tested with a set of sample prompts |
@@ -84,7 +84,8 @@ Deployment to Azure is **not** part of this plan; domain and Azure subscription 
 |---|---|
 | 1 Foundation | Approved by the owner 2026-12-14 |
 | 2 Accounts | Built 2026-12-14 — MVC AccountController (owner's choice), MailKit SMTP; login security fixes 2026-12-15 (lockout, no account disclosure); code review 2026-12-15: 10 findings fixed (password chosen at verification, background email queue, `App:BaseUrl` for email links, encrypted SMTP required, stricter tenant isolation); security review 2026-12-15: no new findings, one older account disclosure at login fixed; password change (AUTH-07) added 2026-12-23; email checked with a local test mail server (smtp4dev), real email not yet checked; approved by the owner 2026-12-23 |
-| 3–8 | Not started |
+| 3 Profile and clients | Built 2026-12-23 on branch `phase-3-profile-and-clients`; 118 tests pass, checked in the browser; code and security review not done yet; waiting for owner review |
+| 4–8 | Not started |
 
 ## 5. What the owner sees after each phase
 

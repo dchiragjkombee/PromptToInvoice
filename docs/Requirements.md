@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.5 |
+| Version | 1.6 |
 | Date | 2026-12-14 |
 | Source | `PromptToInvoice-Project-Doc.docx` (Project Overview, October 2026) and the owner's decisions (2026-12-14) |
 | Status | Approved by the owner |
@@ -89,6 +89,8 @@ The MVP has no subscription billing. All MVP users are free.
 | PROF-05 | The logo can be PNG, JPG or SVG, at most 1 MB, and is stored in the database. |
 | PROF-03 | Profile details appear automatically as the seller on every new invoice. |
 | PROF-04 | The user can edit the profile. |
+| PROF-06 | The profile is required first: after login a user without a profile can open no other page until it is saved (owner decision 2026-12-23). Logging out and the account email links still work. |
+| PROF-07 | A new profile form is pre-filled and the user can change it: timezone from the browser, currency USD, payment terms 30 days, A4, yyyy-MM-dd, brand color #1F4E79 (owner decision 2026-12-23). |
 
 ### 5.3 Clients (CLI)
 
@@ -99,6 +101,7 @@ The MVP has no subscription billing. All MVP users are free.
 | CLI-03 | The user can add, edit and view clients. |
 | CLI-04 | If a prompt names a client that is not in the list, the system asks the user whether to create a new client. A client is never created without the user's approval. |
 | CLI-05 | A client that has at least one invoice cannot be deleted or archived. |
+| CLI-06 | A user cannot have two clients with the same name; upper and lower case count as the same (owner decision 2026-12-23). |
 
 ### 5.4 AI invoice generation (AI)
 

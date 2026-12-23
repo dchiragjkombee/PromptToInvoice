@@ -21,8 +21,11 @@ try
         .Enrich.FromLogContext());
 
     builder.Services.AddControllersWithViews(options =>
+    {
         // Every POST must carry the anti-forgery token.
-        options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+        options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+        options.Filters.Add<RequireProfileFilter>(); // PROF-06
+    });
 
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();

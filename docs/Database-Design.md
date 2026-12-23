@@ -97,7 +97,7 @@ erDiagram
 | CreatedAt | datetime2(0) | no | UTC |
 | UpdatedAt | datetime2(0) | no | UTC |
 
-Indexes: `(UserId, Name)` for lookup when AI names a client (CLI-04).
+Indexes: `(UserId, Name)`, **unique** (CLI-06), also used for lookup when AI names a client (CLI-04).
 Delete rule: FK from `Invoices.ClientId` is `ON DELETE NO ACTION`, and the app blocks deleting a client that has any invoice (CLI-05).
 
 ### 3.4 `Invoices` (INV-01..14)

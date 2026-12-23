@@ -12,7 +12,8 @@ using PromptToInvoice.Application.Abstractions;
 namespace PromptToInvoice.Web.Tests;
 
 /// <summary>The account pages must not reveal who has an account, and must slow down password guessing.</summary>
-public sealed partial class AccountSecurityTests(WebAppFixture app) : IClassFixture<WebAppFixture>
+[Collection(WebAppCollection.Name)]
+public sealed partial class AccountSecurityTests(WebAppFixture app)
 {
     private const string WrongPassword = "Wrong#Pass1";
     private const string NewPassword = "Changed#Pass2";

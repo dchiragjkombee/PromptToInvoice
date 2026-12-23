@@ -62,6 +62,6 @@ internal sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
         b.Property(x => x.Currency).HasColumnType("char(3)");
         b.HasOne<Currency>().WithMany().HasForeignKey(x => x.Currency).OnDelete(DeleteBehavior.NoAction);
 
-        b.HasIndex(x => new { x.UserId, x.Name });
+        b.HasIndex(x => new { x.UserId, x.Name }).IsUnique(); // CLI-06
     }
 }

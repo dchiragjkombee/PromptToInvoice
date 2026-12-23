@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -7,6 +9,8 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PromptToInvoice.Application.Abstractions;
+using PromptToInvoice.Domain.Profiles;
+using PromptToInvoice.Domain.Shared;
 using PromptToInvoice.Infrastructure.Persistence;
 
 namespace PromptToInvoice.Web.Tests;
@@ -54,8 +58,8 @@ public sealed class WebAppFixture : WebApplicationFactory<Program>, IAsyncLifeti
         await base.DisposeAsync();
     }
 
-    /// <summary>Adds an account and returns its email.</summary>
-    public async Task<string> CreateAccountAsync(bool confirmed = true)
+    /// <summary>Adds an account, with a business profile so that every page opens (PROF-06), and returns its email.</summary>
+    public async Task<string> CreateAccountAsync(bool confirmed = true, bool profile = true)
     {
         var email = NewEmail();
         await WithUsersAsync(async users =>
@@ -63,9 +67,40 @@ public sealed class WebAppFixture : WebApplicationFactory<Program>, IAsyncLifeti
             var user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = confirmed };
             var result = await users.CreateAsync(user, Password);
             Assert.True(result.Succeeded);
+            if (profile)
+            {
+                await WithDbAsync(async db =>
+                {
+                    db.BusinessProfiles.Add(new BusinessProfile
+                    {
+                        UserId = user.Id, Name = "Test Studio", Address = "1 Test Street", Email = "studio@example.test",
+                        DefaultCurrency = "USD", DefaultPaymentTermsDays = 30, TimeZoneId = "Europe/Berlin",
+                        PageSize = PageSize.A4, DateFormat = DateFormat.Iso, AccentColor = "#000000",
+                        CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow,
+                    });
+                    return await db.SaveChangesAsync();
+                });
+            }
             return true;
         });
         return email;
+    }
+
+    /// <summary>Runs on the database with no signed-in user.</summary>
+    public async Task<T> WithDbAsync<T>(Func<AppDbContext, Task<T>> action)
+    {
+        using var scope = Services.CreateScope();
+        return await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    /// <summary>A browser logged in as a new user.</summary>
+    public async Task<Browser> LogInAsync(bool profile = true)
+    {
+        var email = await CreateAccountAsync(profile: profile);
+        var browser = new Browser(CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false }), email);
+        var response = await browser.PostAsync("/Account/Login", new() { ["Email"] = email, ["Password"] = Password });
+        Assert.Equal(HttpStatusCode.Redirect, response.Status);
+        return browser;
     }
 
     public async Task<T> WithUsersAsync<T>(Func<UserManager<IdentityUser>, Task<T>> action)
@@ -79,6 +114,50 @@ public sealed class WebAppFixture : WebApplicationFactory<Program>, IAsyncLifeti
     /// <summary>Guards the development database: these tests may only touch their own one.</summary>
     private void EnsureTestDatabase(AppDbContext db) =>
         Assert.Equal(_database, db.Database.GetDbConnection().Database);
+}
+
+public sealed record Reply(HttpStatusCode Status, string? Location, string Text);
+
+/// <summary>Opens pages and submits their forms, with the anti-forgery token.</summary>
+public sealed partial class Browser(HttpClient http, string email)
+{
+    public string Email => email;
+
+    public HttpClient Http => http;
+
+    public async Task<Reply> GetAsync(string url)
+    {
+        using var response = await http.GetAsync(url);
+        return await ReadAsync(response);
+    }
+
+    /// <summary>Submits a form. The token comes from <paramref name="formUrl"/>, or from the page itself.</summary>
+    public async Task<Reply> PostAsync(string url, Dictionary<string, string> form, byte[]? logo = null, string? formUrl = null)
+    {
+        var page = await http.GetStringAsync(formUrl ?? url);
+        using var content = new MultipartFormDataContent
+        {
+            { new StringContent(TokenPattern().Match(page).Groups[1].Value), "__RequestVerificationToken" },
+        };
+        foreach (var (name, value) in form)
+        {
+            content.Add(new StringContent(value), name);
+        }
+        if (logo is not null)
+        {
+            content.Add(new ByteArrayContent(logo), "LogoFile", "logo.png");
+        }
+
+        using var response = await http.PostAsync(url, content);
+        return await ReadAsync(response);
+    }
+
+    private static async Task<Reply> ReadAsync(HttpResponseMessage response) =>
+        new(response.StatusCode, response.Headers.Location?.OriginalString,
+            WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync()));
+
+    [GeneratedRegex("name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"")]
+    private static partial Regex TokenPattern();
 }
 
 public sealed class CapturingEmailSender : IEmailSender
@@ -135,4 +214,11 @@ public sealed class CountingPasswordHasher : PasswordHasher<IdentityUser>
         Interlocked.Increment(ref _checks);
         return base.VerifyHashedPassword(user, hashedPassword, providedPassword);
     }
+}
+
+/// <summary>All page tests share one running app: Serilog's start-up logger can be used only once per process.</summary>
+[CollectionDefinition(Name)]
+public sealed class WebAppCollection : ICollectionFixture<WebAppFixture>
+{
+    public const string Name = "WebApp";
 }

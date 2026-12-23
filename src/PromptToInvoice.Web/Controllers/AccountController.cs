@@ -12,7 +12,7 @@ using PromptToInvoice.Web.Models.Account;
 namespace PromptToInvoice.Web.Controllers;
 
 /// <summary>Sign-up, email verification, login/logout and password reset (AUTH-01..06).</summary>
-[AllowAnonymous]
+[AllowAnonymous, AllowWithoutProfile]
 public sealed class AccountController(
     UserManager<IdentityUser> userManager,
     SignInManager<IdentityUser> signInManager,
